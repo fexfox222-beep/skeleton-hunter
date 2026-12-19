@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>صائد الهياكل - لعبة منصات</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:#fff}
+#app{position:fixed;inset:0}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+#hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px;direction:ltr}
+.box{background:rgba(10,16,36,.62);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:6px 10px;backdrop-filter:blur(4px);direction:rtl}
+#hpWrap{width:min(220px,34vw)}
+#hpBar{height:14px;border-radius:8px;background:rgba(255,255,255,.15);overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+#hpFill{height:100%;width:100%;background:linear-gradient(90deg,#ff3d5a,#ff8a5c);transition:width .15s}
+#hpTxt{font-size:12px;margin-top:3px;opacity:.9}
+#mid{text-align:center;font-weight:700;font-size:15px}
+#mid small{display:block;font-weight:400;opacity:.8;font-size:12px}
+#right{display:flex;gap:6px;align-items:center;pointer-events:auto}
+.ib{width:42px;height:42px;border-radius:12px;background:rgba(10,16,36,.62);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}
+#stats{display:flex;gap:10px;font-weight:700;font-size:15px}
+#wbar{position:absolute;top:calc(64px + env(safe-area-inset-top));right:10px;display:flex;flex-direction:column;gap:6px}
+.slot{width:54px;height:40px;border-radius:10px;background:rgba(10,16,36,.62);border:2px solid rgba(255,255,255,.2);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px}
+.slot img{width:100%;height:100%;object-fit:contain}
+.slot.sel{border-color:#ffd24d;box-shadow:0 0 10px #ffd24d88}
+.slot.lock img{filter:grayscale(1) brightness(.4)}
+.slot.lock::after{content:"🔒";position:absolute;font-size:16px}
+.slot b{position:absolute;bottom:0;left:3px;font-size:10px;opacity:.8}
+#bossbar{position:absolute;top:calc(60px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(360px,46vw);text-align:center;font-size:12px;font-weight:700}
+#bossbar div{height:12px;border-radius:7px;background:rgba(255,255,255,.15);overflow:hidden;border:1px solid rgba(255,255,255,.3);margin-top:2px}
+#bossFill{height:100%;width:100%;background:linear-gradient(90deg,#9b2dff,#ff3dc8)}
+#touch{position:absolute;left:0;right:0;bottom:0;height:46%;pointer-events:none;direction:ltr}
+.tb{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;pointer-events:auto;color:#fff}
+.tb.on{background:rgba(255,255,255,.4)}
+#bL{left:18px}#bR{left:112px}
+#bJ{right:112px;background:rgba(80,200,255,.22);border-color:rgba(80,200,255,.7);font-size:15px}
+#bF{right:18px;width:92px;height:92px;bottom:calc(28px + env(safe-area-inset-bottom));background:rgba(255,80,90,.26);border-color:rgba(255,100,110,.8);font-size:16px}
+#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ft{position:absolute;font-weight:800;font-size:17px;text-shadow:0 2px 4px #000;transform:translate(-50%,-50%);white-space:nowrap}
+#toast{position:absolute;top:34%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:10px 18px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:80vw}
+#banner{position:absolute;top:26%;left:0;right:0;text-align:center;font-size:clamp(28px,7vw,54px);font-weight:900;text-shadow:0 4px 14px #000;opacity:0;transition:opacity .4s;pointer-events:none}
+#dmgflash{position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(255,0,40,.55));opacity:0;pointer-events:none;transition:opacity .25s}
+.scr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,20,.72);backdrop-filter:blur(3px);overflow:auto;padding:12px;touch-action:pan-y}
+.panel{background:linear-gradient(160deg,rgba(28,38,80,.96),rgba(14,18,44,.96));border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:18px 20px;width:min(560px,96vw);max-height:96vh;overflow:auto;text-align:center;box-shadow:0 20px 60px #000a;touch-action:pan-y}
+h1{margin:0 0 4px;font-size:clamp(26px,6vw,40px);background:linear-gradient(90deg,#ffd24d,#ff6b6b);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{margin:0 0 10px;font-size:24px}
+.sub{opacity:.8;font-size:14px;margin-bottom:12px}
+.btn{display:block;width:100%;margin:8px 0;padding:13px;border-radius:14px;border:0;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(180deg,#3d7bff,#2655d6);box-shadow:0 4px 0 #173a99;touch-action:manipulation}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #173a99}
+.btn.g{background:linear-gradient(180deg,#32c86a,#1f9a4c);box-shadow:0 4px 0 #136b33}
+.btn.o{background:linear-gradient(180deg,#ffa63d,#e5791a);box-shadow:0 4px 0 #9b4f0b}
+.btn.d{background:linear-gradient(180deg,#5b6486,#3e4666);box-shadow:0 4px 0 #262c45}
+.btn.sm{display:inline-block;width:auto;padding:8px 14px;font-size:14px;margin:4px}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:8px;align-items:center;justify-content:center}
+.credit{margin-top:10px;font-size:13px;opacity:.85}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs .btn{margin:0;padding:9px;font-size:15px}
+.tabs .btn.act{background:linear-gradient(180deg,#ffd24d,#e9a712);color:#222;box-shadow:0 4px 0 #9b6e05}
+.card{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px;margin:7px 0;text-align:right}
+.card img{width:84px;height:56px;object-fit:contain;background:rgba(0,0,0,.25);border-radius:10px;flex:none}
+.card .t{flex:1;min-width:0}
+.card .t b{font-size:16px}
+.card .t div{font-size:12px;opacity:.85;margin-top:2px}
+.card .btn{width:auto;margin:0;padding:9px 12px;font-size:14px;flex:none;min-width:92px}
+.coins{font-size:20px;font-weight:800;color:#ffd24d;margin-bottom:8px}
+.pbar{height:6px;border-radius:4px;background:rgba(255,255,255,.15);margin-top:4px;overflow:hidden}
+.pbar i{display:block;height:100%;background:#ffd24d}
+#loading{background:#0b1020;flex-direction:column;z-index:50}
+#lbar{width:min(300px,70vw);height:12px;border-radius:8px;background:#222a4a;overflow:hidden;margin-top:14px}
+#lfill{height:100%;width:0;background:linear-gradient(90deg,#ffd24d,#ff6b6b);transition:width .2s}
+#err{position:absolute;left:8px;right:8px;bottom:8px;background:#600;color:#fff;font:12px monospace;padding:8px;border-radius:8px;z-index:99;direction:ltr;white-space:pre-wrap;max-height:40%;overflow:auto;display:none}
+#rotate{position:absolute;inset:0;background:#0b1020ee;z-index:40;display:none;align-items:center;justify-content:center;text-align:center;font-size:22px;font-weight:700;padding:30px}
+@media (orientation:portrait){#rotate{display:flex}}
+.lvlsel{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0}
+.lvlsel .n{font-size:26px;font-weight:900;min-width:150px}
+</style>
+</head>
+<body>
+<div id="app">
+ <canvas id="c"></canvas>
+ <div id="fx"></div>
+ <div id="dmgflash"></div>
+ <div id="hud" class="hidden">
+  <div class="box" id="hpWrap"><div id="hpBar"><div id="hpFill"></div></div><div id="hpTxt">100 / 100</div></div>
+  <div class="box" id="mid"><span id="lvTxt">المرحلة 1</span><small id="scTxt">النقاط 0</small></div>
+  <div id="right"><div class="box" id="stats"><span>💰 <span id="coinTxt">0</span></span></div><div class="ib" id="bMute">🔊</div><div class="ib" id="bPause">II</div></div>
+ </div>
+ <div id="wbar" class="hidden"></div>
+ <div id="bossbar" class="hidden"><span>العنكبوت العملاق</span><div><div id="bossFill"></div></div></div>
+ <div id="touch" class="hidden">
+  <div class="tb" id="bL">◀</div><div class="tb" id="bR">▶</div>
+  <div class="tb" id="bJ">قفز</div><div class="tb" id="bF">نار</div>
+ </div>
+ <div id="toast"></div><div id="banner"></div>
+
+ <div class="scr" id="menu" style="background:rgba(5,8,20,.45)">
+  <div class="panel">
+   <h1>صائد الهياكل</h1>
+   <div class="sub">لعبة منصات ثلاثية الأبعاد: قاتل الهياكل العظمية والعناكب، اجمع الفلوس، اشتري الأسلحة وطوّر نفسك</div>
+   <div class="coins">💰 <span id="mCoins">0</span> &nbsp; | &nbsp; أعلى نتيجة: <span id="mBest">0</span></div>
+   <div class="lvlsel"><button class="btn sm d" id="lvPrev">▶</button><div class="n" id="lvName">المرحلة 1</div><button class="btn sm d" id="lvNext">◀</button></div>
+   <button class="btn g" id="bPlay">ابدأ اللعب</button>
+   <button class="btn o" id="bShop">المتجر</button>
+   <button class="btn d" id="bReset">مسح التقدم</button>
+   <div class="credit">المطور: أحمد الشعراوي</div>
+   <div class="sub" style="margin-top:6px;font-size:12px">الكيبورد: الأسهم أو WASD للحركة، مسافة للقفز، J للنار، أرقام 1-7 للأسلحة</div>
+  </div>
+ </div>
+
+ <div class="scr hidden" id="shop">
+  <div class="panel">
+   <h2>المتجر</h2>
+   <div class="coins">💰 <span id="sCoins">0</span></div>
+   <div class="tabs"><button class="btn act" data-t="w">الأسلحة</button><button class="btn" data-t="u">التطوير</button><button class="btn" data-t="s">الشكل</button></div>
+   <div id="shopList"></div>
+   <button class="btn d" id="shopBack">رجوع</button>
+  </div>
+ </div>
+
+ <div class="scr hidden" id="pause"><div class="panel"><h2>إيقاف مؤقت</h2>
+  <button class="btn g" id="pResume">استكمال</button><button class="btn o" id="pShop">المتجر</button><button class="btn d" id="pMenu">القائمة الرئيسية</button></div></div>
+
+ <div class="scr hidden" id="over"><div class="panel"><h2 style="color:#ff6b6b">خسرت!</h2>
+  <div class="sub" id="overTxt"></div>
+  <button class="btn g" id="oRetry">حاول تاني</button><button class="btn o" id="oShop">المتجر</button><button class="btn d" id="oMenu">القائمة الرئيسية</button></div></div>
+
+ <div class="scr hidden" id="win"><div class="panel"><h2 style="color:#6dff9b">كسبت المرحلة!</h2>
+  <div class="sub" id="winTxt"></div>
+  <button class="btn g" id="wNext">المرحلة التالية</button><button class="btn o" id="wShop">المتجر</button><button class="btn d" id="wMenu">القائمة الرئيسية</button></div></div>
+
+ <div class="scr" id="loading"><h1>صائد الهياكل</h1><div class="sub" id="ltxt">جاري تحميل الموديلات...</div><div id="lbar"><div id="lfill"></div></div><div class="credit">المطور: أحمد الشعراوي</div></div>
+ <div id="rotate">لف الموبايل بالعرض عشان تلعب</div>
+ <div id="err"></div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="lib/OBJLoader.js"></script>
+<script src="lib/SkeletonUtils.js"></script>
+<script src="assets.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
