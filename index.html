@@ -93,6 +93,16 @@ h2{margin:0 0 10px;font-size:24px}
 @media (orientation:portrait){#rotate{display:flex}}
 .lvlsel{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0}
 .lvlsel .n{font-size:26px;font-weight:900;min-width:150px}
+#shop{overflow:hidden;padding:6px}
+#shopPanel{display:flex;flex-direction:column;height:100%;max-height:100%;margin:0 auto;padding:10px 14px;overflow:hidden}
+#shopHead{display:flex;align-items:center;gap:10px;flex:none}
+#shopHead h2{flex:1;margin:0;font-size:22px}
+#shopHead .coins{margin:0;font-size:20px;font-weight:800;color:#ffd24d;white-space:nowrap}
+#shopHead .btn{width:auto;margin:0;padding:8px 14px;font-size:15px}
+#shopPanel .tabs{flex:none}
+#shopPanel .tabs .btn{margin:6px 0;padding:8px}
+#shopList{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#shopList,#shopList *{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -131,12 +141,10 @@ h2{margin:0 0 10px;font-size:24px}
  </div>
 
  <div class="scr hidden" id="shop">
-  <div class="panel">
-   <h2 id="shopTitle">المتجر</h2>
-   <div class="coins">💰 <span id="sCoins">0</span></div>
+  <div class="panel" id="shopPanel">
+   <div id="shopHead"><button class="btn d" id="shopBack">رجوع ➜</button><h2 id="shopTitle">المتجر</h2><div class="coins">💰 <span id="sCoins">0</span></div></div>
    <div class="tabs"><button class="btn act" data-t="w">الأسلحة</button><button class="btn" data-t="a">الدروع</button><button class="btn" data-t="u">التطوير</button><button class="btn" data-t="s">الشكل</button></div>
    <div id="shopList"></div>
-   <button class="btn d" id="shopBack">رجوع</button>
   </div>
  </div>
 
