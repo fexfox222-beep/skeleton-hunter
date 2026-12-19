@@ -22,7 +22,7 @@ const fs = require('fs'), path = require('path');
   for (const lv of [1, 3]) {
     await pg.evaluate(l => { const g = window.__game; g.setLevel(l); g.startPlay(); g.inp.mx = 0.4; g.inp.mz = 0.2; }, lv);
     for (let k = 0; k < (lv === 3 ? 12 : 5); k++) {
-      await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 60; j++) { g.P.hp = g.P.maxhp; g.inp.mx = Math.sin(j / 20 + g.run.t); g.inp.mz = Math.cos(j / 25 + g.run.t); g.step(1 / 60); } });
+      await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 60; j++) { g.P.hp = g.P.maxhp; g.inp.mx = Math.sin(j / 20 + g.run.t); g.inp.mz = Math.cos(j / 25 + g.run.t); g.step(1 / 60); if (g.state === 'perk') { const c = document.querySelector('#perkList .card,#perkList > *'); if (c) c.click(); } } });
       await pg.waitForTimeout(250);
     }
     await pg.screenshot({ path: path.join(outDir, '4-play-lv' + lv + '.png') });
