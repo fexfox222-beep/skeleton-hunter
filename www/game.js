@@ -748,4 +748,16 @@ async function init() {
 }
 window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, setLevel: n => { curLevelNum = n; } };
 init();
+/* سحب يدوي للقوائم (احتياطي لو الويب فيو منع السكرول) */
+(function () {
+  function drag(el) {
+    let id = null, y0 = 0, s0 = 0, moved = false;
+    el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; id = e.pointerId; y0 = e.clientY; s0 = el.scrollTop; moved = false; });
+    el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = e.clientY - y0; if (Math.abs(d) > 6) moved = true; if (moved) el.scrollTop = s0 - d; });
+    const end = e => { if (e.pointerId === id) id = null; };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  }
+  drag($('shopList')); for (const s of document.querySelectorAll('.scr')) if (s.id !== 'shop') drag(s);
+})();
 })();
