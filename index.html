@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>صائد الهياكل - لعبة منصات</title>
+<title>صائد الهياكل</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:#fff}
@@ -31,12 +31,17 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #bossbar{position:absolute;top:calc(116px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(360px,46vw);text-align:center;font-size:12px;font-weight:700}
 #bossbar div{height:12px;border-radius:7px;background:rgba(255,255,255,.15);overflow:hidden;border:1px solid rgba(255,255,255,.3);margin-top:2px}
 #bossFill{height:100%;width:100%;background:linear-gradient(90deg,#9b2dff,#ff3dc8)}
-#touch{position:absolute;left:0;right:0;bottom:0;height:46%;pointer-events:none;direction:ltr}
-.tb{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;pointer-events:auto;color:#fff}
+#touch{position:absolute;inset:0;pointer-events:none;direction:ltr}
+#joyzone{position:absolute;left:0;top:18%;bottom:0;width:55%;pointer-events:auto;touch-action:none}
+#joyBase{position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:3px solid rgba(255,255,255,.35);transform:translate(-50%,-50%);display:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.45);transform:translate(-50%,-50%)}
+.tb{position:absolute;width:74px;height:74px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;pointer-events:auto;color:#fff;text-align:center;line-height:1.1;touch-action:none}
 .tb.on{background:rgba(255,255,255,.4)}
-#bL{left:18px}#bR{left:112px}
-#bJ{right:112px;background:rgba(80,200,255,.22);border-color:rgba(80,200,255,.7);font-size:15px}
-#bF{right:18px;width:92px;height:92px;bottom:calc(28px + env(safe-area-inset-bottom));background:rgba(255,80,90,.26);border-color:rgba(255,100,110,.8);font-size:16px}
+#bF{right:18px;bottom:calc(26px + env(safe-area-inset-bottom));width:96px;height:96px;background:rgba(255,80,90,.26);border-color:rgba(255,100,110,.8);font-size:18px}
+#bD{right:128px;bottom:calc(20px + env(safe-area-inset-bottom));background:rgba(80,200,255,.22);border-color:rgba(80,200,255,.7)}
+#bN{right:40px;bottom:calc(132px + env(safe-area-inset-bottom));background:rgba(190,110,255,.24);border-color:rgba(190,110,255,.8)}
+.tb small{display:block;font-size:11px;opacity:.85}
+#mini{position:absolute;top:calc(62px + env(safe-area-inset-top));right:10px;width:104px;height:104px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(10,16,36,.55)}
 #fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .ft{position:absolute;font-weight:800;font-size:17px;text-shadow:0 2px 4px #000;transform:translate(-50%,-50%);white-space:nowrap}
 #toast{position:absolute;top:34%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:10px 18px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center;max-width:80vw}
@@ -86,27 +91,28 @@ h2{margin:0 0 10px;font-size:24px}
  <div id="hud" class="hidden">
   <div class="box" id="hpWrap"><div id="hpBar"><div id="hpFill"></div></div><div id="hpTxt">100 / 100</div></div>
   <div class="box" id="mid"><span id="lvTxt">المرحلة 1</span><small id="scTxt">النقاط 0</small></div>
-  <div id="right"><div class="box" id="stats"><span>💰 <span id="coinTxt">0</span></span></div><div class="ib" id="bMute">🔊</div><div class="ib" id="bPause">II</div></div>
+  <div id="right"><div class="box" id="stats"><span>💰 <span id="coinTxt">0</span></span></div><div class="ib" id="bAuto" style="font-size:12px;font-weight:800">AUTO</div><div class="ib" id="bMute">🔊</div><div class="ib" id="bPause">II</div></div>
  </div>
  <div id="wbar" class="hidden"></div>
  <div id="bossbar" class="hidden"><span>العنكبوت العملاق</span><div><div id="bossFill"></div></div></div>
+ <canvas id="mini" width="104" height="104" class="hidden"></canvas>
  <div id="touch" class="hidden">
-  <div class="tb" id="bL">◀</div><div class="tb" id="bR">▶</div>
-  <div class="tb" id="bJ">قفز</div><div class="tb" id="bF">نار</div>
+  <div id="joyzone"></div><div id="joyBase"><div id="joyKnob"></div></div>
+  <div class="tb" id="bD">اندفاع<small id="cdD"></small></div><div class="tb" id="bN">انفجار<small id="cdN"></small></div><div class="tb" id="bF">نار</div>
  </div>
  <div id="toast"></div><div id="banner"></div>
 
  <div class="scr" id="menu" style="background:rgba(5,8,20,.45)">
   <div class="panel">
    <h1>صائد الهياكل</h1>
-   <div class="sub">لعبة منصات ثلاثية الأبعاد: قاتل الهياكل العظمية والعناكب، اجمع الفلوس، اشتري الأسلحة وطوّر نفسك</div>
+   <div class="sub">لعبة أكشن ثلاثية الأبعاد بكاميرا من فوق: قاتل موجات الهياكل والعناكب، اجمع الفلوس، اشتري الأسلحة وطوّر نفسك</div>
    <div class="coins">💰 <span id="mCoins">0</span> &nbsp; | &nbsp; أعلى نتيجة: <span id="mBest">0</span></div>
    <div class="lvlsel"><button class="btn sm d" id="lvPrev">▶</button><div class="n" id="lvName">المرحلة 1</div><button class="btn sm d" id="lvNext">◀</button></div>
    <button class="btn g" id="bPlay">ابدأ اللعب</button>
    <button class="btn o" id="bShop">المتجر</button>
    <button class="btn d" id="bReset">مسح التقدم</button>
    <div class="credit">المطور: أحمد الشعراوي</div>
-   <div class="sub" style="margin-top:6px;font-size:12px">الكيبورد: الأسهم أو WASD للحركة، مسافة للقفز، J للنار، أرقام 1-7 للأسلحة</div>
+   <div class="sub" style="margin-top:6px;font-size:12px">الكيبورد: WASD للحركة، مسافة أو J للنار، Shift للاندفاع، E للانفجار، أرقام 1-7 للأسلحة</div>
   </div>
  </div>
 
