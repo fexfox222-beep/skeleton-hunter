@@ -21,14 +21,14 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #right{display:flex;gap:6px;align-items:center;pointer-events:auto}
 .ib{width:42px;height:42px;border-radius:12px;background:rgba(10,16,36,.62);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center}
 #stats{display:flex;gap:10px;font-weight:700;font-size:15px}
-#wbar{position:absolute;top:calc(64px + env(safe-area-inset-top));right:10px;display:flex;flex-direction:column;gap:6px}
-.slot{width:54px;height:40px;border-radius:10px;background:rgba(10,16,36,.62);border:2px solid rgba(255,255,255,.2);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px}
+#wbar{position:absolute;top:calc(64px + env(safe-area-inset-top));left:10px;display:flex;flex-direction:row;direction:ltr;gap:5px}
+.slot{width:50px;height:38px;border-radius:10px;background:rgba(10,16,36,.62);border:2px solid rgba(255,255,255,.2);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px}
 .slot img{width:100%;height:100%;object-fit:contain}
 .slot.sel{border-color:#ffd24d;box-shadow:0 0 10px #ffd24d88}
 .slot.lock img{filter:grayscale(1) brightness(.4)}
 .slot.lock::after{content:"🔒";position:absolute;font-size:16px}
 .slot b{position:absolute;bottom:0;left:3px;font-size:10px;opacity:.8}
-#bossbar{position:absolute;top:calc(60px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(360px,46vw);text-align:center;font-size:12px;font-weight:700}
+#bossbar{position:absolute;top:calc(116px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(360px,46vw);text-align:center;font-size:12px;font-weight:700}
 #bossbar div{height:12px;border-radius:7px;background:rgba(255,255,255,.15);overflow:hidden;border:1px solid rgba(255,255,255,.3);margin-top:2px}
 #bossFill{height:100%;width:100%;background:linear-gradient(90deg,#9b2dff,#ff3dc8)}
 #touch{position:absolute;left:0;right:0;bottom:0;height:46%;pointer-events:none;direction:ltr}

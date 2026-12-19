@@ -670,7 +670,7 @@ function step(dt) {
     let hy = 1.05;
     if (pl.hand) { pl.hand.getWorldPosition(tv); pl.root.worldToLocal(tv); if (isFinite(tv.y)) hy = tv.y; }
     const ty = clamp(hy, 0.75, 1.3);
-    pl.gun.position.set(P.face * (0.3 + pl.muzzle * 0.45), lerp(pl.gun.position.y || ty, ty, 0.35), 0);
+    pl.gun.position.set(P.face * (0.12 + pl.muzzle * 0.4), lerp(pl.gun.position.y || ty, ty, 0.35), 0);
     pl.gun.rotation.y = P.face > 0 ? Math.PI / 2 : -Math.PI / 2; pl.gun.visible = !P.dead;
   }
   // وحوش
