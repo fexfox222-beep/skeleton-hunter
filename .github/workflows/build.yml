@@ -77,6 +77,11 @@ jobs:
           sed -i '/<style name="AppTheme.NoActionBar"/a\        <item name="android:windowFullscreen">true</item>' android/app/src/main/res/values/styles.xml
           npx cap sync android
 
+      - name: Use fixed signing key
+        run: |
+          mkdir -p ~/.android
+          cp ci/debug.keystore ~/.android/debug.keystore
+
       - name: Build APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
