@@ -19,20 +19,17 @@ const fs = require('fs'), path = require('path');
   await pg.evaluate(() => { const g = window.__game; g.save.coins = 99999; });
   await pg.evaluate(() => document.getElementById('bPlay').click()); await pg.waitForTimeout(800);
   await pg.screenshot({ path: path.join(outDir, '3-play-start.png') });
-  for (const [i, lv] of [[1, 1], [2, 3]]) {
-    await pg.evaluate(l => { const g = window.__game; g.setLevel(l); g.startPlay(); g.inp.right = true; g.inp.fire = true; }, lv);
-    for (let k = 0; k < 6; k++) {
-      await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 40; j++) { g.P.hp = g.P.maxhp; g.inp.jump = (j % 20) < 6; g.step(1 / 60); } });
+  for (const lv of [1, 3]) {
+    await pg.evaluate(l => { const g = window.__game; g.setLevel(l); g.startPlay(); g.inp.mx = 0.4; g.inp.mz = 0.2; }, lv);
+    for (let k = 0; k < (lv === 3 ? 12 : 5); k++) {
+      await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 60; j++) { g.P.hp = g.P.maxhp; g.inp.mx = Math.sin(j / 20 + g.run.t); g.inp.mz = Math.cos(j / 25 + g.run.t); g.step(1 / 60); } });
       await pg.waitForTimeout(250);
     }
     await pg.screenshot({ path: path.join(outDir, '4-play-lv' + lv + '.png') });
-    log.push('lv' + lv + ' x=' + (await pg.evaluate(() => window.__game.P.x)) + ' kills=' + (await pg.evaluate(() => window.__game.run.kills)));
+    log.push('lv' + lv + ' kills=' + (await pg.evaluate(() => window.__game.run.kills)) + ' boss=' + (await pg.evaluate(() => !!window.__game.boss)));
   }
-  await pg.evaluate(() => { const g = window.__game; g.setLevel(3); g.startPlay(); g.P.x = g.LV.arenaX0 - 2; g.inp.right = false; g.inp.fire = true; });
-  await pg.waitForTimeout(1500);
-  await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 90; j++) { g.P.hp = g.P.maxhp; g.step(1 / 60); } });
-  await pg.waitForTimeout(300);
-  await pg.screenshot({ path: path.join(outDir, '5-boss.png') });
+  await pg.evaluate(() => { window.__game.useNova(); }); await pg.waitForTimeout(150);
+  await pg.screenshot({ path: path.join(outDir, '5-nova.png') });
   log.push('ERRBOX-END: ' + (await pg.evaluate(() => document.getElementById('err').textContent)));
   fs.writeFileSync(path.join(outDir, 'log.txt'), log.join('\n'));
   console.log(log.join('\n'));
