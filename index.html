@@ -28,7 +28,7 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .slot.lock img{filter:grayscale(1) brightness(.4)}
 .slot.lock::after{content:"🔒";position:absolute;font-size:16px}
 .slot b{position:absolute;bottom:0;left:3px;font-size:10px;opacity:.8}
-#bossbar{position:absolute;top:calc(116px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(360px,46vw);text-align:center;font-size:12px;font-weight:700}
+#bossbar{position:absolute;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(360px,46vw);text-align:center;font-size:12px;font-weight:700}
 #bossbar div{height:12px;border-radius:7px;background:rgba(255,255,255,.15);overflow:hidden;border:1px solid rgba(255,255,255,.3);margin-top:2px}
 #bossFill{height:100%;width:100%;background:linear-gradient(90deg,#9b2dff,#ff3dc8)}
 #touch{position:absolute;inset:0;pointer-events:none;direction:ltr}
@@ -45,9 +45,9 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .tb small{display:block;font-size:11px;opacity:.85}
 .chip{width:auto;min-width:56px;padding:0 8px;font-size:11px;font-weight:800;line-height:1.15;text-align:center}
 .chip.act{background:rgba(80,220,120,.45);border-color:#7dffb0}
-#buffs{position:absolute;top:calc(112px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none;direction:rtl}
+#buffs{position:absolute;top:calc(112px + env(safe-area-inset-top));left:10px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;pointer-events:none;direction:rtl}
 #buffs span{background:rgba(10,16,36,.7);border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:3px 8px;font-size:12px;font-weight:800}
-#xpbar{position:absolute;left:0;right:0;top:0;height:5px;background:rgba(255,255,255,.12)}
+#xpbar{height:6px;border-radius:4px;margin-top:4px;overflow:hidden;background:rgba(255,255,255,.15)}
 #xpfill{height:100%;width:0;background:linear-gradient(90deg,#55ddff,#7dffb0)}
 #eqBtn{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;pointer-events:auto;font-size:13px;font-weight:800}
 #eqBtn img{width:46px;height:32px;object-fit:contain}
@@ -111,7 +111,7 @@ h2{margin:0 0 10px;font-size:24px}
  <div id="fx"></div>
  <div id="dmgflash"></div>
  <div id="hud" class="hidden">
-  <div class="box" id="hpWrap"><div id="hpBar"><div id="hpFill"></div></div><div id="hpTxt">100 / 100</div></div>
+  <div class="box" id="hpWrap"><div id="hpBar"><div id="hpFill"></div></div><div id="hpTxt">100 / 100</div><div id="xpbar" class="hidden"><div id="xpfill"></div></div></div>
   <div class="box" id="mid"><span id="lvTxt">المرحلة 1</span><small id="scTxt">النقاط 0</small></div>
   <div id="right"><div class="box" id="stats"><span>💰 <span id="coinTxt">0</span></span></div><div class="ib chip" id="bAA">توجيه<br>تلقائي</div><div class="ib chip" id="bAF">ضرب<br>تلقائي</div><div class="ib" id="bMute">🔊</div><div class="ib" id="bPause">II</div></div>
  </div>
@@ -122,7 +122,7 @@ h2{margin:0 0 10px;font-size:24px}
   <div id="joyzone"></div><div id="aimzone"></div><div id="joyBase"><div id="joyKnob"></div></div><div id="aimBase"><div id="aimKnob"></div></div>
   <div class="tb" id="bN">انفجار<small id="cdN"></small></div><div class="tb" id="bD">اندفاع<small id="cdD"></small></div>
  </div>
- <div id="buffs"></div><div id="xpbar" class="hidden"><div id="xpfill"></div></div>
+ <div id="buffs"></div>
  <div id="toast"></div><div id="banner"></div>
 
  <div class="scr" id="menu" style="background:rgba(5,8,20,.45)">
