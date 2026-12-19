@@ -179,7 +179,7 @@ function playAnim(o, name, once) {
 /* ------------------------------------------------------------------ اللاعب */
 function buildPlayer() {
   if (pl.root) { scene.remove(pl.root); scene.remove(pl.gun); }
-  pl.root = new T.Group(); pl.acts = {}; pl.cur = ''; pl.mixer = null; pl.hand = null;
+  pl.hb = null; pl.root = new T.Group(); pl.acts = {}; pl.cur = ''; pl.mixer = null; pl.hand = null;
   const base = M.char;
   if (base) {
     const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(0.58);
@@ -521,12 +521,12 @@ function updateHUD(force) {
   if (force) hudC = {}; const left = LV ? Math.max(0, LV.total + (LV.boss ? 1 : 0) - run.kills) : 0;
   setTxt('coinTxt', String(save.coins)); setTxt('lvTxt', 'المرحلة ' + (LV ? LV.n : 1) + (LV && LV.boss ? ' (زعيم)' : '') + ' | متبقي ' + left);
   setTxt('scTxt', 'النقاط ' + Math.floor(run.score) + (P.combo >= 3 ? '  x' + (1 + Math.min(3, Math.floor(P.combo / 3) * 0.5)) : ''));
-  $('hpFill').style.width = (P.hp / P.maxhp * 100) + '%'; setTxt('hpTxt', Math.ceil(P.hp) + ' / ' + P.maxhp);
+  $('hpFill').style.width = (P.hp / P.maxhp * 100) + '%'; setTxt('hpTxt', Math.ceil(P.hp) + ' / ' + P.maxhp + '   |   Lv ' + run.lvl);
   setTxt('cdD', P.dashCd > 0 ? P.dashCd.toFixed(1) : ''); setTxt('cdN', P.novaCd > 0 ? Math.ceil(P.novaCd) + '' : '');
   $('bD').style.opacity = P.dashCd > 0 ? 0.5 : 1; $('bN').style.opacity = P.novaCd > 0 ? 0.5 : 1;
   $('bAA').classList.toggle('act', !!save.aa); $('bAF').classList.toggle('act', !!save.af);
   $('xpfill').style.width = Math.min(100, run.xp / xpNeed() * 100) + '%';
-  let bf = ''; if (P.bRage > 0) bf += '<span style="color:#ff9a3d">ضرب سريع ' + Math.ceil(P.bRage) + '</span>'; if (P.bShield > 0) bf += '<span style="color:#55ddff">حماية ' + Math.ceil(P.bShield) + '</span>'; if (P.bDmg > 0) bf += '<span style="color:#ff4d6d">ضرر x2 ' + Math.ceil(P.bDmg) + '</span>'; bf += '<span style="color:#7dffb0">مستوى ' + run.lvl + '</span>';
+  let bf = ''; if (P.bRage > 0) bf += '<span style="color:#ff9a3d">ضرب سريع ' + Math.ceil(P.bRage) + '</span>'; if (P.bShield > 0) bf += '<span style="color:#55ddff">حماية ' + Math.ceil(P.bShield) + '</span>'; if (P.bDmg > 0) bf += '<span style="color:#ff4d6d">ضرر x2 ' + Math.ceil(P.bDmg) + '</span>'; 
   if (hudC.bf !== bf) { hudC.bf = bf; $('buffs').innerHTML = bf; }
 }
 const miniC = $('mini'), mctx = miniC.getContext ? miniC.getContext('2d') : null;
@@ -678,7 +678,11 @@ function step(dt) {
   pl.root.position.set(P.x, 0, P.z); pl.model.rotation.y = Math.atan2(P.fx, P.fz);
   pl.root.visible = !(state === 'play' && P.inv > 0 && Math.floor(tAll * 14) % 2 === 0 && !P.dead);
   if (pl.gun) {
-    pl.gun.position.set(P.x + P.fx * (0.25 + pl.muzzle * 0.25) - P.fz * 0.28, 1.1, P.z + P.fz * (0.25 + pl.muzzle * 0.25) + P.fx * 0.28);
+    if (!pl.hb && pl.model && pl.model.children[0]) { pl.hb = pl.model.children[0].getObjectByName('RightHand') || -1; }
+    if (pl.hb && pl.hb !== -1) {
+      pl.model.updateMatrixWorld(true); pl.hb.getWorldPosition(tv); const k = pl.muzzle * 0.3;
+      pl.gun.position.set(tv.x + P.fx * k, Math.max(0.55, tv.y), tv.z + P.fz * k);
+    } else pl.gun.position.set(P.x + P.fx * (0.25 + pl.muzzle * 0.25) - P.fz * 0.28, 1.1, P.z + P.fz * (0.25 + pl.muzzle * 0.25) + P.fx * 0.28);
     pl.gun.rotation.y = Math.atan2(P.fx, P.fz); pl.gun.visible = !P.dead;
   }
   ringP.position.set(P.x, 0.06, P.z); ringP.visible = !P.dead; ringP.material.color.setHex(P.bShield > 0 ? 0x7dffb0 : 0x55ddff); ringP.scale.setScalar(P.bShield > 0 ? 1.1 : 0.75);
@@ -702,7 +706,7 @@ function step(dt) {
   tx = clamp(tx, -LV.half + 8, LV.half - 8); tz = clamp(tz, -LV.half + 6, LV.half - 5);
   camX = lerp(camX, tx, Math.min(1, dt * 5)); camZ = lerp(camZ, tz, Math.min(1, dt * 5));
   shake = Math.max(0, shake - dt); const sh = shake * 0.6;
-  camera.position.set(camX + (Math.random() - 0.5) * sh, 14.5 + (Math.random() - 0.5) * sh * 0.5, camZ + 9.5); camera.lookAt(camX, 0, camZ - 0.5);
+  camera.position.set(camX + (Math.random() - 0.5) * sh, 18.5 + (Math.random() - 0.5) * sh * 0.5, camZ + 12); camera.lookAt(camX, 0, camZ - 0.6);
   sun.position.set(camX - 8, 16, camZ + 6); sun.target.position.set(camX, 0, camZ); sun.target.updateMatrixWorld();
   miniT -= dt; if (miniT <= 0 && active) { miniT = 0.1; drawMini(); }
 }
