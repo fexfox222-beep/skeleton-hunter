@@ -141,7 +141,7 @@ function buildPlayer() {
   pl.root = new T.Group(); pl.acts = {}; pl.cur = ''; pl.mixer = null; pl.hand = null;
   const base = M.char;
   if (base) {
-    const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(0.52);
+    const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(0.58);
     model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (SKIN_TEX[save.skin]) { o.material = o.material.clone(); o.material.map = SKIN_TEX[save.skin]; o.material.needsUpdate = true; } } });
     pl.model = new T.Group(); pl.model.add(model); pl.root.add(pl.model);
     pl.mixer = new T.AnimationMixer(model);
@@ -209,7 +209,7 @@ function spawnEnemy(menuMode) {
   const e = { type, def, x, z, vx: 0, vz: 0, kx: 0, kz: 0, r: def.r, hp: Math.round(def.hp * hpf), maxhp: Math.round(def.hp * hpf), spd: def.spd * spf * (0.9 + Math.random() * 0.2), dmg: Math.round(def.dmg * dmf), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, shootCd: 1 + Math.random() * 2, acts: {}, cur: '', lockT: 0, g: new T.Group(), bar: makeBar(), mixer: null, strafe: Math.random() < 0.5 ? 1 : -1 };
   const base = M['sk_' + def.model];
   if (base) {
-    const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(0.9 * def.sc); model.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+    const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(1.0 * def.sc); model.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
     e.model = new T.Group(); e.model.add(model); e.g.add(e.model); e.mixer = new T.AnimationMixer(model);
     for (const k of ENEMY_ANIMS) if (CL[k]) e.acts[k] = e.mixer.clipAction(CL[k]);
     e.mixer.update(Math.random() * 2);
@@ -573,7 +573,7 @@ function step(dt) {
     if (e.mixer && Math.abs(e.x - P.x) < 30) e.mixer.update(anim ? dt : 0);
     e.g.position.set(e.x, e.dead ? -Math.max(0, e.deadT - 1.0) * 1.2 : 0, e.z); e.model.rotation.y = Math.atan2(e.fx, e.fz); e.model.scale.setScalar(1 + e.hitT * 1.5);
     const show = !e.dead && e.hp < e.maxhp; e.bar.visible = show;
-    if (show) { const k = Math.max(0, e.hp / e.maxhp); e.bar.fill.scale.x = 1.24 * k; e.bar.fill.position.x = -(1 - k) * 0.62; e.bar.position.set(e.x, 2.5 * e.def.sc, e.z); e.bar.quaternion.copy(camera.quaternion); }
+    if (show) { const k = Math.max(0, e.hp / e.maxhp); e.bar.fill.scale.x = 1.24 * k; e.bar.fill.position.x = -(1 - k) * 0.62; e.bar.position.set(e.x, 2.7 * e.def.sc, e.z); e.bar.quaternion.copy(camera.quaternion); }
   }
   if (boss && !boss.gone) {
     if (!boss.dead) { boss.g.position.set(boss.x, Math.abs(Math.sin(tAll * 8)) * 0.06, boss.z); boss.g.rotation.z = Math.sin(tAll * 6) * 0.03; }
@@ -585,7 +585,7 @@ function step(dt) {
   tx = clamp(tx, -LV.half + 8, LV.half - 8); tz = clamp(tz, -LV.half + 6, LV.half - 5);
   camX = lerp(camX, tx, Math.min(1, dt * 5)); camZ = lerp(camZ, tz, Math.min(1, dt * 5));
   shake = Math.max(0, shake - dt); const sh = shake * 0.6;
-  camera.position.set(camX + (Math.random() - 0.5) * sh, 17.5 + (Math.random() - 0.5) * sh * 0.5, camZ + 11.5); camera.lookAt(camX, 0, camZ - 0.5);
+  camera.position.set(camX + (Math.random() - 0.5) * sh, 14.5 + (Math.random() - 0.5) * sh * 0.5, camZ + 9.5); camera.lookAt(camX, 0, camZ - 0.5);
   sun.position.set(camX - 8, 16, camZ + 6); sun.target.position.set(camX, 0, camZ); sun.target.updateMatrixWorld();
   miniT -= dt; if (miniT <= 0 && active) { miniT = 0.1; drawMini(); }
 }
