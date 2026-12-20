@@ -945,6 +945,7 @@ function step(dt) {
     if (pl.hbs[s] && pl.hbs[s] !== -1) {
       pl.model.updateMatrixWorld(true); pl.hbs[s].getWorldPosition(tv); const k = mz * 0.3;
       G.position.set(tv.x + P.fx * k, Math.max(0.55, tv.y), tv.z + P.fz * k);
+      if (!pl.guns[1 - s].userData.off && !P.dead) { const sd = s ? 1 : -1, off = 0.34; G.position.x += sd * P.fz * off; G.position.z -= sd * P.fx * off; }
     } else { const side = s ? 0.28 : -0.28; G.position.set(P.x + P.fx * (0.25 + mz * 0.25) + P.fz * side, 1.1, P.z + P.fz * (0.25 + mz * 0.25) - P.fx * side); }
     { const rc = (P.shootT > 0 ? P.shootT / 0.25 : 0) * 0.16; G.position.x -= P.fx * rc; G.position.z -= P.fz * rc; }
     G.rotation.y = Math.atan2(P.fx, P.fz);
