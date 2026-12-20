@@ -9,6 +9,8 @@ const files = [
   ['three/examples/js/loaders/OBJLoader.js', 'OBJLoader.js'],
   ['three/examples/js/utils/SkeletonUtils.js', 'SkeletonUtils.js'],
 ];
+const optional = [['three/examples/js/loaders/FBXLoader.js', 'FBXLoader.js'], ['three/examples/js/libs/inflate.min.js', 'inflate.min.js']];
+for (const [src, dst] of optional) { const p = path.join(root, 'node_modules', src); if (fs.existsSync(p)) { fs.copyFileSync(p, path.join(out, dst)); console.log('copied', dst); } else { fs.writeFileSync(path.join(out, dst), '/* missing */'); console.warn('optional missing', src); } }
 for (const [src, dst] of files) {
   const p = path.join(root, 'node_modules', src);
   if (!fs.existsSync(p)) { console.error('missing', p); process.exit(1); }

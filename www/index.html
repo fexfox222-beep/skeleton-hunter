@@ -103,11 +103,14 @@ h2{margin:0 0 10px;font-size:24px}
 #shopPanel .tabs .btn{margin:6px 0;padding:8px}
 #shopList{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #shopList,#shopList *{touch-action:pan-y}
+#vig{position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,20,.38) 100%)}
+#vig.low{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 40%,rgba(200,0,30,.45) 100%);animation:lowp 1s ease-in-out infinite}
+@keyframes lowp{50%{opacity:.55}}
 </style>
 </head>
 <body>
 <div id="app">
- <canvas id="c"></canvas>
+ <canvas id="c"></canvas><div id="vig"></div>
  <div id="fx"></div>
  <div id="dmgflash"></div>
  <div id="hud" class="hidden">
@@ -143,13 +146,13 @@ h2{margin:0 0 10px;font-size:24px}
  <div class="scr hidden" id="shop">
   <div class="panel" id="shopPanel">
    <div id="shopHead"><button class="btn d" id="shopBack">رجوع ➜</button><h2 id="shopTitle">المتجر</h2><div class="coins">💰 <span id="sCoins">0</span></div></div>
-   <div class="tabs"><button class="btn act" data-t="w">الأسلحة</button><button class="btn" data-t="a">الدروع</button><button class="btn" data-t="u">التطوير</button><button class="btn" data-t="s">الشكل</button></div>
+   <div class="tabs"><button class="btn act" data-t="w">الأسلحة</button><button class="btn" data-t="a">الدروع</button><button class="btn" data-t="u">التطوير</button><button class="btn" data-t="s">الشكل</button><button class="btn" data-t="b">الحقيبة</button></div>
    <div id="shopList"></div>
   </div>
  </div>
 
  <div class="scr hidden" id="pause"><div class="panel"><h2>إيقاف مؤقت</h2>
-  <button class="btn g" id="pResume">استكمال</button><button class="btn o" id="pShop">المتجر</button><button class="btn" id="pEquip">تجهيز المحارب</button><button class="btn d" id="pMenu">القائمة الرئيسية</button></div></div>
+  <button class="btn g" id="pResume">استكمال</button><button class="btn o" id="pShop">المتجر</button><button class="btn" id="pEquip">تجهيز المحارب</button><button class="btn" id="pFx">الظلال</button><button class="btn d" id="pMenu">القائمة الرئيسية</button></div></div>
 
  <div class="scr hidden" id="over"><div class="panel"><h2 style="color:#ff6b6b">خسرت!</h2>
   <div class="sub" id="overTxt"></div>
@@ -170,8 +173,11 @@ h2{margin:0 0 10px;font-size:24px}
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/OBJLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
+<script src="lib/inflate.min.js"></script>
+<script src="lib/FBXLoader.js"></script>
 <script src="assets.js"></script>
 <script src="lasers.js"></script>
+<script src="enemies.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

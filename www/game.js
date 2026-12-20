@@ -57,6 +57,7 @@ const ETYPES = {
   rogue:   { model: 'Rogue',   hp: 22, spd: 4.9, dmg: 12, coin: 6,  pts: 15, r: 0.5,  sc: 0.95, move: 'Running_A' },
   warrior: { model: 'Warrior', hp: 95, spd: 2.5, dmg: 20, coin: 12, pts: 30, r: 0.7,  sc: 1.15, move: 'Walking_B' },
   bomber:  { model: 'Minion',  hp: 20, spd: 4.3, dmg: 30, coin: 8,  pts: 20, r: 0.5,  sc: 0.95, move: 'Running_A', bomber: true, tint: 0xff6a3d },
+  horror:  { fbx: 'horror', hp: 150, spd: 3.1, dmg: 26, coin: 18, pts: 45, r: 0.75, sc: 1.0, move: null },
   mage:    { model: 'Mage',    hp: 30, spd: 2.0, dmg: 14, coin: 10, pts: 25, r: 0.5,  sc: 0.95, move: 'Walking_C', ranged: true },
 };
 const THEMES = [
@@ -68,10 +69,10 @@ const BASE_RUN = 6.6, PR = 0.45;
 
 /* ------------------------------------------------------------------ الحفظ */
 const SAVE_KEY = 'skeleton_hunter_ahmed_v2';
-const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 0, mute: false, aa: false, af: false, arm: [0], armEq: 0, eq2: -1 });
+const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 0, mute: false, aa: false, af: false, arm: [0], armEq: 0, eq2: -1, loot: {} });
 let save = DEF_SAVE();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (e) {}
-if (!save.up) save.up = {}; if (save.eq2 === undefined) save.eq2 = -1; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
+if (!save.up) save.up = {}; if (save.eq2 === undefined) save.eq2 = -1; if (!save.loot) save.loot = {}; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
 function doSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 const upLv = k => save.up[k] || 0;
 
@@ -110,7 +111,7 @@ function genLevel(n) {
   const boss = n % 3 === 0;
   const half = 24 + Math.min(10, n);
   const total = Math.min(80, 10 + 5 * n), aliveCap = Math.min(26, 7 + 2 * n);
-  const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage');
+  const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 4) types.push('horror'); if (n >= 7) types.push('horror');
   const obst = [], cnt = Math.min(34, 14 + n * 2);
   for (let i = 0, tries = 0; i < cnt && tries < 400; tries++) {
     const x = (R() * 2 - 1) * (half - 3), z = (R() * 2 - 1) * (half - 3), rock = R() < 0.3, r = rock ? 0.75 : 0.9;
@@ -130,11 +131,21 @@ function parseGLB(key) { return new Promise((res, rej) => { new T.GLTFLoader().p
 function pickClip(gl) { const a = gl.animations || []; return a.find(x => !/target|pose/i.test(x.name)) || a[a.length - 1]; }
 
 const renderer = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-renderer.outputEncoding = T.sRGBEncoding;
+renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = save.fx !== false; renderer.shadowMap.type = T.PCFShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(40, 16 / 9, 0.1, 300);
-scene.add(new T.HemisphereLight(0xffffff, 0x8899aa, 1.0));
-const sun = new T.DirectionalLight(0xffffff, 0.8); sun.position.set(-8, 16, 6); scene.add(sun); scene.add(sun.target);
+const hemi = new T.HemisphereLight(0xffffff, 0x8899aa, 0.9); scene.add(hemi);
+const sun = new T.DirectionalLight(0xffffff, 1.0); sun.position.set(-8, 16, 6); scene.add(sun); scene.add(sun.target);
+sun.castShadow = save.fx !== false; sun.shadow.mapSize.set(1024, 1024); { const sc = sun.shadow.camera; sc.left = -19; sc.right = 19; sc.top = 19; sc.bottom = -19; sc.near = 2; sc.far = 60; } sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+const THEME_LIGHT = [
+  { hemi: [0xe6f4ff, 0x5f7f48, 0.85], sun: [0xfff0cf, 1.15], exp: 1.15 },
+  { hemi: [0xeaf3ff, 0x7f93b4, 0.7], sun: [0xdbe6ff, 0.9], exp: 1.0 },
+  { hemi: [0xffc49a, 0x4a2a5a, 0.8], sun: [0xff9a55, 1.3], exp: 1.2 },
+];
+function applyLights(i) { const t = THEME_LIGHT[i]; hemi.color.setHex(t.hemi[0]); hemi.groundColor.setHex(t.hemi[1]); hemi.intensity = t.hemi[2]; sun.color.setHex(t.sun[0]); sun.intensity = t.sun[1]; renderer.toneMappingExposure = t.exp; }
+function setFx(v) { save.fx = v; doSave(); renderer.shadowMap.enabled = v; sun.castShadow = v; scene.traverse(o => { if (o.userData && o.userData.blob) o.visible = !v; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.needsUpdate = true; } }); const b = document.getElementById('pFx'); if (b) b.textContent = 'الظلال والجودة العالية: ' + (v ? 'شغال' : 'مقفول'); }
+const castAll = o => { o.traverse(m => { if (m.isMesh) m.castShadow = true; }); return o; };
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const matCache = {};
@@ -144,7 +155,7 @@ const sphereGeo = new T.SphereGeometry(0.5, 10, 8), boxGeo = new T.BoxGeometry(1
 const ringGeo = new T.RingGeometry(0.92, 1, 48); ringGeo.rotateX(-PI / 2);
 const shadowGeo = new T.CircleGeometry(0.6, 20); shadowGeo.rotateX(-PI / 2);
 const shadowMat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
-function mkShadow(r) { const m = new T.Mesh(shadowGeo, shadowMat); m.scale.setScalar(r); m.position.y = 0.04; return m; }
+function mkShadow(r) { const m = new T.Mesh(shadowGeo, shadowMat); m.scale.setScalar(r); m.position.y = 0.04; m.userData.blob = true; m.visible = save.fx === false; return m; }
 const aimGeo = new T.PlaneGeometry(0.12, 1); aimGeo.rotateX(-PI / 2); aimGeo.translate(0, 0, 0.5);
 let aimLine = null, weather = null;
 function prop(key, s) {
@@ -184,7 +195,7 @@ function buildPlayer() {
   if (base) {
     const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(0.58);
     model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = o.material.clone(); if (SKIN_TEX[save.skin]) o.material.map = SKIN_TEX[save.skin]; if (o.material.color) o.material.color.setHex(ARMORS[save.armEq].tint); o.material.needsUpdate = true; } });
-    pl.model = new T.Group(); pl.model.add(model); pl.root.add(pl.model);
+    castAll(model); pl.mats = []; model.traverse(o => { if (o.isMesh) pl.mats.push(o.material); }); pl.model = new T.Group(); pl.model.rotation.order = 'YXZ'; pl.model.add(model); pl.root.add(pl.model);
     pl.mixer = new T.AnimationMixer(model);
     for (const k of ['idle', 'run', 'shoot', 'death']) { const gl = M['a_' + k]; if (gl) { const c = pickClip(gl); if (c) pl.acts[k] = pl.mixer.clipAction(c); } }
   } else { const b = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0x3d7bff })); b.scale.set(0.7, 1.7, 0.5); b.position.y = 0.85; pl.model = new T.Group(); pl.model.add(b); pl.root.add(pl.model); }
@@ -222,23 +233,23 @@ function clearLevel() {
 }
 function buildLevel(n) {
   clearLevel(); LV = genLevel(n); const th = THEMES[(n - 1) % 3]; LV.th = th;
-  scene.background = new T.Color(th.bg); scene.fog = new T.Fog(th.fog, 38, 95);
+  scene.background = new T.Color(th.bg); scene.fog = new T.Fog(th.fog, 38, 95); applyLights((n - 1) % 3);
   lvGroup = new T.Group(); scene.add(lvGroup);
   const half = LV.half, ext = half + 6;
-  const ground = new T.Mesh(planeGeo, new T.MeshLambertMaterial({ color: th.top })); ground.rotation.x = -PI / 2; ground.scale.set(400, 400, 1); ground.position.y = -0.06; lvGroup.add(ground);
+  const ground = new T.Mesh(planeGeo, new T.MeshLambertMaterial({ color: th.top })); ground.receiveShadow = true; ground.rotation.x = -PI / 2; ground.scale.set(400, 400, 1); ground.position.y = -0.06; lvGroup.add(ground);
   const bm = firstMesh(M['p_' + th.block] && M['p_' + th.block].scene);
   if (bm) {
     const nx = Math.ceil(ext / 1.92), cnt = (nx * 2) * (nx * 2); const im = new T.InstancedMesh(bm.geometry, bm.material, cnt);
     const mat = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(0.96, 0.96, 0.96), pos = new T.Vector3(), col = new T.Color();
     let i = 0;
     for (let a = -nx; a < nx; a++) for (let b = -nx; b < nx; b++) { pos.set(a * 1.92 + 0.96, -0.96, b * 1.92 + 0.96); mat.compose(pos, q, sc); im.setMatrixAt(i, mat); if (im.setColorAt) { const v = ((a + b) & 1) ? 1.0 : 0.9; col.setRGB(v, v, v); im.setColorAt(i, col); } i++; }
-    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; lvGroup.add(im);
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.receiveShadow = true; lvGroup.add(im);
   }
   const R = rng(n * 31 + 5);
-  for (const o of LV.obst) { const key = o.rock ? 'rocks' : th.trees[Math.floor(o.k * 10) % th.trees.length]; const m = prop('p_' + key, o.rock ? 2.4 : o.s * 0.85); m.position.set(o.x, 0, o.z); m.rotation.y = o.k * 6.28; lvGroup.add(m); }
+  for (const o of LV.obst) { const key = o.rock ? 'rocks' : th.trees[Math.floor(o.k * 10) % th.trees.length]; const m = castAll(prop('p_' + key, o.rock ? 2.4 : o.s * 0.85)); m.position.set(o.x, 0, o.z); m.rotation.y = o.k * 6.28; lvGroup.add(m); }
   for (const d of LV.decor) { if (LV.obst.some(o => Math.hypot(o.x - d.x, o.z - d.z) < 2)) continue; const m = prop('p_flowers', 1.8); m.position.set(d.x, 0, d.z); m.rotation.y = d.k * 6; lvGroup.add(m); }
   for (let a = -half - 1.5; a <= half + 1.5; a += 3) for (const [x, z] of [[a, -half - 1.8], [a, half + 1.8], [-half - 1.8, a], [half + 1.8, a]]) { const m = prop('p_' + th.trees[Math.floor(R() * 10) % th.trees.length], 2.3 + R() * 0.6); m.position.set(x + (R() - 0.5), 0, z + (R() - 0.5)); m.rotation.y = R() * 6; lvGroup.add(m); }
-  P.x = 0; P.z = 0; P.vx = P.vz = P.kx = P.kz = 0; P.fx = 0; P.fz = 1; P.dead = false; P.inv = 0; P.combo = 0; P.dashT = 0; P.dashCd = 0; P.novaCd = 0; P.fireCd = 0; P.fireCd2 = 0; P.pk = {}; P.bRage = P.bShield = P.bDmg = 0; inp.aim = false;
+  P.x = 0; P.z = 0; P.vx = P.vz = P.kx = P.kz = 0; P.fx = 0; P.fz = 1; P.dead = false; P.inv = 0; P.combo = 0; P.dashT = 0; P.dashCd = 0; P.novaCd = 0; P.fireCd = 0; P.fireCd2 = 0; P.wakeT = 1.0; P.hurtT = 0; P.wokeFx = false; P.pk = {}; P.bRage = P.bShield = P.bDmg = 0; inp.aim = false;
   P.maxhp = maxHpNow(); P.hp = P.maxhp;
   run.coins = 0; run.score = 0; run.kills = 0; run.t = 0; run.spawned = 0; spawnT = 0.5; run.xp = 0; run.lvl = 1; run.pend = 0;
   camX = 0; camZ = 0;
@@ -257,29 +268,34 @@ function buildWeather() {
 function applyLook() { if (P.dead || !LV) return; buildPlayer(); equipGun(); P.maxhp = maxHpNow(); P.hp = Math.min(P.hp, P.maxhp); }
 const ENEMY_ANIMS = ['Idle_A', 'Idle_B', 'Walking_A', 'Walking_B', 'Walking_C', 'Running_A', 'Death_A', 'Throw'];
 function makeBar() { const g = new T.Group(); const bg = new T.Mesh(planeGeo, new T.MeshBasicMaterial({ color: 0x151520, depthTest: false, transparent: true })); bg.scale.set(1.3, 0.16, 1); const f = new T.Mesh(planeGeo, new T.MeshBasicMaterial({ color: 0xff4455, depthTest: false, transparent: true })); f.scale.set(1.24, 0.1, 1); f.position.z = 0.01; bg.renderOrder = 20; f.renderOrder = 21; g.add(bg); g.add(f); g.fill = f; g.visible = false; return g; }
-function spawnEnemy(menuMode) {
+function spawnEnemy(menuMode, force) {
   const n = LV.n, half = LV.half; let x, z, tries = 0;
   do { const a = Math.random() * PI * 2, d = menuMode ? 5 + Math.random() * 8 : 15 + Math.random() * 9; x = clamp(P.x + Math.cos(a) * d, -half + 1.5, half - 1.5); z = clamp(P.z + Math.sin(a) * d, -half + 1.5, half - 1.5); tries++; } while (tries < 20 && (Math.hypot(x - P.x, z - P.z) < (menuMode ? 4 : 12) || LV.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)));
-  const type = LV.types[Math.floor(Math.random() * LV.types.length)], def = ETYPES[type], elite = !def.bomber && n >= 3 && Math.random() < Math.min(0.22, 0.06 + 0.02 * n), eK = elite ? 1.3 : 1;
+  let type = force || LV.types[Math.floor(Math.random() * LV.types.length)]; if (ETYPES[type].fbx && !FBXM[ETYPES[type].fbx]) type = 'warrior'; const def = ETYPES[type], elite = !def.bomber && n >= 3 && Math.random() < Math.min(0.22, 0.06 + 0.02 * n), eK = elite ? 1.3 : 1;
   const hpf = 1 + 0.2 * (n - 1), spf = Math.min(1.55, 1 + 0.04 * (n - 1)), dmf = 1 + 0.12 * (n - 1);
-  const e = { type, def, elite, sc: def.sc * eK, fuse: 0, flash: -1, mats: [], x, z, vx: 0, vz: 0, kx: 0, kz: 0, r: def.r * eK, hp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), maxhp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), spd: def.spd * spf * (0.9 + Math.random() * 0.2), dmg: Math.round(def.dmg * dmf * (elite ? 1.3 : 1)), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, shootCd: 1 + Math.random() * 2, acts: {}, cur: '', lockT: 0, g: new T.Group(), bar: makeBar(), mixer: null, strafe: Math.random() < 0.5 ? 1 : -1 };
-  const base = M['sk_' + def.model];
-  if (base) {
-    const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(1.0 * def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = o.material.clone(); if (def.tint && o.material.color) o.material.color.setHex(def.tint); if (elite && o.material.color) o.material.color.setHex(0xffd24d); e.mats.push(o.material); } });
-    e.model = new T.Group(); e.model.add(model); e.g.add(e.model); e.mixer = new T.AnimationMixer(model);
+  const e = { type, def, elite, sc: def.sc * eK, fuse: 0, flash: -1, mats: [], x, z, vx: 0, vz: 0, kx: 0, kz: 0, r: def.r * eK, hp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), maxhp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), spd: def.spd * spf * (0.9 + Math.random() * 0.2), dmg: Math.round(def.dmg * dmf * (elite ? 1.3 : 1)), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, shootCd: 1 + Math.random() * 2, acts: {}, cur: '', lockT: 0, rise: menuMode ? 0 : 0.9, g: new T.Group(), bar: makeBar(), mixer: null, strafe: Math.random() < 0.5 ? 1 : -1 };
+  const base = M['sk_' + def.model], fb = def.fbx && FBXM[def.fbx];
+  if (fb) {
+    const model = T.SkeletonUtils.clone(fb); model.scale.setScalar(def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); for (const m of (Array.isArray(o.material) ? o.material : [o.material])) e.mats.push(m); } });
+    e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model);
+  } else if (base) {
+    const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(1.0 * def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); if (def.tint && o.material.color) o.material.color.setHex(def.tint); if (elite && o.material.color) o.material.color.setHex(0xffd24d); e.mats.push(o.material); } });
+    e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model); e.mixer = new T.AnimationMixer(model);
     for (const k of ENEMY_ANIMS) if (CL[k]) e.acts[k] = e.mixer.clipAction(CL[k]);
     e.mixer.update(Math.random() * 2);
   } else { const b = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0xdddddd })); b.scale.set(0.7, 1.7, 0.5); b.position.y = 0.85; e.model = new T.Group(); e.model.add(b); e.g.add(e.model); }
   e.g.add(mkShadow(e.r * 2.0)); e.g.position.set(x, 0, z); scene.add(e.g); scene.add(e.bar); playAnim(e, 'Walking_A');
-  enemies.push(e); if (!menuMode) run.spawned++; sparkZ(x, z, 0.3, 0xc9c9ff, 10, 5);
+  enemies.push(e); if (!menuMode) { run.spawned++; addRing(x, z, 0.4, 1.9, 0.6, 0xb59a7a); sparkZ(x, z, 0.3, 0xb59a7a, 14, 6); }
 }
 function spawnBoss() {
   const b = Math.round(LV.n / 3), n = LV.n, maxhp = Math.round(600 * (1 + 0.4 * (b - 1)) * (1 + 0.1 * (n - 3)));
   boss = { x: 0, z: -LV.half + 6, vx: 0, vz: 0, kx: 0, kz: 0, r: 1.7, hp: maxhp, maxhp, dmg: Math.round(24 * (1 + 0.12 * (n - 1))), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, slamCd: 4, shootCd: 2.5, slam: 0, slamX: 0, slamZ: 0, g: new T.Group(), ring: null };
-  if (SPIDER) { const s = SPIDER.clone(true); s.scale.setScalar(3.8); boss.model = new T.Group(); boss.model.add(s); }
+  boss.kind = (n % 6 === 0 && FBXM.garg) ? 'garg' : 'spider';
+  if (boss.kind === 'garg') { const s = T.SkeletonUtils.clone(FBXM.garg); castAll(s); s.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); }); boss.model = new T.Group(); boss.model.rotation.order = 'YXZ'; boss.model.add(s); boss.r = 1.9; }
+  else if (SPIDER) { const s = SPIDER.clone(true); castAll(s); s.scale.setScalar(3.8); boss.model = new T.Group(); boss.model.add(s); }
   else { const bx = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0x552266 })); bx.scale.set(3, 1.4, 3.4); bx.position.y = 0.7; boss.model = new T.Group(); boss.model.add(bx); }
   boss.g.add(boss.model); boss.g.position.set(boss.x, 0, boss.z); scene.add(boss.g);
-  $('bossbar').classList.remove('hidden'); banner('العنكبوت العملاق!', 2400); sfx('boss'); shake = 0.5;
+  $('bossbar').classList.remove('hidden'); { const nm = boss.kind === 'garg' ? 'الغرغول الحجري!' : 'العنكبوت العملاق!'; $('bossbar').firstElementChild.textContent = nm; banner(nm, 2400); } sfx('boss'); shake = 0.5;
 }
 
 /* ------------------------------------------------------------------ مؤثرات */
@@ -302,7 +318,7 @@ function addRing(x, z, r0, r1, dur, col) { const m = mkRing(col, 0.8); m.positio
 /* ------------------------------------------------------------------ القتال */
 const LZ_TEX = {}, LZ_MAT = {}, LZ_GEO = new T.PlaneGeometry(1, 1);
 const LZ_OF = { a: '01', d: '18', h: '19', e: '11', l: '14', n: '56', r: '62' };
-function lzMat(id) { return LZ_MAT[id] || (LZ_TEX[id] ? (LZ_MAT[id] = new T.MeshBasicMaterial({ map: LZ_TEX[id].t, transparent: true, depthWrite: false })) : null); }
+function lzMat(id) { return LZ_MAT[id] || (LZ_TEX[id] ? (LZ_MAT[id] = new T.MeshBasicMaterial({ map: LZ_TEX[id].t, transparent: true, depthWrite: false, toneMapped: false })) : null); }
 function addBullet(list, o) {
   const id = o.lz || (o.friendly ? '01' : '02'), mat = lzMat(id); let m;
   if (mat) {
@@ -328,7 +344,7 @@ function fire(dx, dz, slot) {
 function hurtPlayer(d, sx, sz) {
   if (P.inv > 0 || P.dead || state !== 'play' || P.bShield > 0) return;
   d = Math.max(1, Math.round(d * (1 - ARMORS[save.armEq].red)));
-  P.hp -= d; P.inv = 0.9; shake = 0.35; flash = 1; sfx('hurt');
+  P.hp -= d; P.hurtT = 0.3; P.inv = 0.9; shake = 0.35; flash = 1; sfx('hurt');
   const dx = P.x - sx, dz = P.z - sz, l = Math.hypot(dx, dz) || 1; P.kx = dx / l * 7; P.kz = dz / l * 7;
   ftext(P.x, 2.2, P.z, '-' + d, '#ff5470'); sparkZ(P.x, P.z, 1, 0xff3355, 8, 7);
   if (P.hp <= 0) { P.hp = 0; die(); }
@@ -350,10 +366,11 @@ function hitEnemy(e, dmg, dx, dz, crit) {
   if (e.hp <= 0) killEnemy(e);
 }
 function killEnemy(e) {
-  e.dead = true; e.deadT = 0; P.combo++; P.comboT = 3; run.kills++; addScore(e.def.pts);
+  e.dead = true; e.deadT = 0; sparkZ(e.x, e.z, 1.0, e.elite ? 0xffd24d : 0xdfe6ff, 16, 8); addRing(e.x, e.z, 0.4, 2.2, 0.4, 0xffffff); P.combo++; P.comboT = 3; run.kills++; addScore(e.def.pts);
   const c = (e.def.coin + Math.floor(LV.n / 2)) * (e.elite ? 3 : 1), nc = Math.min(6, Math.ceil(c / 3)); dropCoins(e.x, e.z, nc, Math.max(1, Math.round(c / nc)));
   gainXp(e.def.pts * (e.elite ? 3 : 1)); if (pkv('vamp')) P.hp = Math.min(P.maxhp, P.hp + 2 * pkv('vamp'));
   if (Math.random() < (e.elite ? 0.55 : 0.045)) dropPowerup(e.x, e.z);
+  { const r = Math.random(); if (e.elite) gainLoot('crystal', 1, e.x, e.z); else if (e.type === 'horror' && r < 0.35) gainLoot('gem', 1, e.x, e.z); else if (r < 0.07) gainLoot('bone', 1, e.x, e.z); }
   if (Math.random() < 0.07) { const m = prop('p_heart', 2.6); m.position.set(e.x, 0.5, e.z); scene.add(m); pickups.push({ kind: 'heart', x: e.x, z: e.z, y: 0.5, vx: 0, vz: 0, vy: 4, m, v: 0, t: 0 }); }
   if (P.combo >= 3 && P.combo % 3 === 0) ftext(P.x, 2.9, P.z, 'كومبو x' + (1 + Math.min(3, Math.floor(P.combo / 3) * 0.5)), '#7dffb0');
   playAnim(e, 'Death_A', true); sfx('kill'); sparkZ(e.x, e.z, 1, 0xe8e8e8, 10, 7);
@@ -362,8 +379,8 @@ function hitBoss(dmg, crit) {
   if (!boss || boss.dead) return;
   boss.hp -= dmg; boss.hitT = 0.1; ftext(boss.x, 3.2, boss.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(boss.x, boss.z, 1.2, 0xb06bff, 4, 5); sfx('hit');
   if (boss.hp <= 0) {
-    boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3);
-    banner('هزمت العنكبوت العملاق!', 2600); sfx('boss'); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
+    boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
+    banner('هزمت الزعيم!', 2600); sfx('boss'); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
     if (boss.ring) { scene.remove(boss.ring); boss.ring = null; }
   }
 }
@@ -388,6 +405,8 @@ function gainXp(v) {
   run.xp += v;
   while (run.xp >= xpNeed()) { run.xp -= xpNeed(); run.lvl++; run.pend++; sfx('win'); addRing(P.x, P.z, 0.5, 4, 0.5, 0x7dffb0); ftext(P.x, 3.1, P.z, 'ترقية!', '#7dffb0'); }
 }
+const LOOT = { bone: { name: 'عظمة', price: 6, css: '#e8e8e8' }, crystal: { name: 'كريستال', price: 45, css: '#7dd3ff' }, gem: { name: 'جوهرة', price: 160, css: '#ff7bd5' }, trophy: { name: 'غنيمة زعيم', price: 450, css: '#ffd24d' } };
+function gainLoot(k, n, x, z) { save.loot[k] = (save.loot[k] || 0) + n; ftext(x, 2.4, z, '+' + n + ' ' + LOOT[k].name, LOOT[k].css); doSave(); }
 const PU = { rage: { name: 'ضرب سريع', col: 0xff9a3d, t: 8 }, shield: { name: 'درع الحماية', col: 0x55ddff, t: 6 }, dmg: { name: 'ضرر مضاعف', col: 0xff4d6d, t: 8 } };
 function dropPowerup(x, z) {
   const ks = Object.keys(PU), k = ks[Math.floor(Math.random() * ks.length)], m = new T.Mesh(sphereGeo, basicMat(PU[k].col)); m.scale.setScalar(0.8); const gl = new T.Mesh(sphereGeo, glowMat(PU[k].col)); gl.scale.setScalar(2.2); m.add(gl); m.position.set(x, 0.8, z); scene.add(m);
@@ -416,7 +435,7 @@ function updatePlayer(dt) {
   const s = curStats();
   if (P.dead) return;
   P.bRage -= dt; P.bShield -= dt; P.bDmg -= dt;
-  P.inv = Math.max(0, P.inv - dt); P.fireCd -= dt; P.fireCd2 -= dt; P.comboT -= dt; if (P.comboT <= 0) P.combo = 0; P.dashCd -= dt; P.novaCd -= dt; P.shootT -= dt;
+  P.inv = Math.max(0, P.inv - dt); P.fireCd -= dt; P.fireCd2 -= dt; P.wakeT -= dt; P.hurtT -= dt; if (P.wakeT > 0) P.inv = Math.max(P.inv, 0.2); P.comboT -= dt; if (P.comboT <= 0) P.combo = 0; P.dashCd -= dt; P.novaCd -= dt; P.shootT -= dt;
   let mx = inp.mx + inp.kx, mz = inp.mz + inp.kz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   let vx = mx * s.spd, vz = mz * s.spd;
   if (P.dashT > 0) { P.dashT -= dt; vx = P.dvx; vz = P.dvz; }
@@ -451,6 +470,7 @@ function updatePlayer(dt) {
 }
 function updateEnemy(e, dt) {
   if (e.dead) { e.deadT += dt; if (e.deadT > 1.6) { scene.remove(e.g); scene.remove(e.bar); e.gone = true; } return; }
+  if (e.rise > 0) { e.rise -= dt; return; }
   e.hitT = Math.max(0, e.hitT - dt); e.atkCd -= dt; e.shootCd -= dt; e.lockT -= dt;
   const dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist;
   let mx = 0, mz = 0;
@@ -538,7 +558,7 @@ function updateHUD(force) {
   setTxt('cdD', P.dashCd > 0 ? P.dashCd.toFixed(1) : ''); setTxt('cdN', P.novaCd > 0 ? Math.ceil(P.novaCd) + '' : '');
   $('bD').style.opacity = P.dashCd > 0 ? 0.5 : 1; $('bN').style.opacity = P.novaCd > 0 ? 0.5 : 1;
   $('bAA').classList.toggle('act', !!save.aa); $('bAF').classList.toggle('act', !!save.af);
-  $('xpfill').style.width = Math.min(100, run.xp / xpNeed() * 100) + '%';
+  document.getElementById('vig').classList.toggle('low', P.hp / P.maxhp < 0.3 && !P.dead); $('xpfill').style.width = Math.min(100, run.xp / xpNeed() * 100) + '%';
   let bf = ''; if (P.bRage > 0) bf += '<span style="color:#ff9a3d">ضرب سريع ' + Math.ceil(P.bRage) + '</span>'; if (P.bShield > 0) bf += '<span style="color:#55ddff">حماية ' + Math.ceil(P.bShield) + '</span>'; if (P.bDmg > 0) bf += '<span style="color:#ff4d6d">ضرر x2 ' + Math.ceil(P.bDmg) + '</span>'; 
   if (hudC.bf !== bf) { hudC.bf = bf; $('buffs').innerHTML = bf; }
 }
@@ -557,7 +577,7 @@ function openMenu() { state = 'menu'; show('menu'); hideHud(); curLevelNum = cla
 function refreshMenu() { $('mCoins').textContent = save.coins; $('mBest').textContent = save.best; $('lvName').textContent = 'المرحلة ' + curLevelNum + (curLevelNum % 3 === 0 ? ' (زعيم)' : ''); $('lvPrev').disabled = curLevelNum <= 1; $('lvNext').disabled = curLevelNum >= save.unlocked; }
 function startPlay() {
   state = 'play'; buildLevel(curLevelNum); P.inv = 1.0; hideAll(); for (const i of ['hud', 'touch', 'wbar', 'mini', 'xpbar']) $(i).classList.remove('hidden'); startMusic();
-  buildWeaponBar(); banner('المرحلة ' + curLevelNum + ' - ' + LV.th.name, 2000); if (LV.boss) toast('الزعيم هيظهر في النص: العنكبوت العملاق', 2600);
+  buildWeaponBar(); banner('المرحلة ' + curLevelNum + ' - ' + LV.th.name, 2000); if (LV.boss) toast('الزعيم هيظهر في النص', 2600);
   try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
 }
 let shopTab = 'w', shopMode = 'shop';
@@ -594,6 +614,17 @@ function renderShop() {
       if (own) save.eq = i; else { save.coins -= w.price; save.owned.push(i); save.eq = i; sfx('buy'); } doSave(); equipGun(); renderShop();
     });
   });
+  if (shopTab === 'b') {
+    const sm = document.createElement('div'); sm.className = 'card';
+    sm.innerHTML = '<div class="t"><b>اللي لابسه دلوقتي</b><div>اليمين: ' + WEAPONS[save.eq].name + ' | الشمال: ' + (save.eq2 >= 0 ? WEAPONS[save.eq2].name : 'فاضية') + '</div><div>الدرع: ' + ARMORS[save.armEq].name + ' | الشكل: ' + SKINS[save.skin].name + '</div><div>عندك ' + save.owned.length + ' أسلحة و ' + save.arm.length + ' دروع</div></div>'; L.appendChild(sm);
+    let tot = 0, any = false;
+    for (const k of Object.keys(LOOT)) {
+      const n = save.loot[k] || 0; if (!n) continue; any = true; tot += n * LOOT[k].price;
+      card(null, LOOT[k].name + ' x' + n, 'سعر القطعة ' + LOOT[k].price + ' 💰', 'بيع (' + n * LOOT[k].price + ')', 'o', false, () => { save.coins += n * LOOT[k].price; save.loot[k] = 0; sfx('buy'); doSave(); renderShop(); });
+    }
+    if (any) card(null, 'بيع كل الغنائم', 'تاخد ' + tot + ' 💰', 'بيع الكل', 'g', false, () => { save.coins += tot; save.loot = {}; sfx('buy'); doSave(); renderShop(); });
+    else { const h = document.createElement('div'); h.className = 'sub'; h.textContent = 'الحقيبة فاضية. الوحوش بتسيب غنايم: عظام، كريستال للنخبة، جواهر وغنيمة من الزعماء.'; L.appendChild(h); }
+  }
   if (shopTab === 'a') ARMORS.forEach((a, i) => {
     const own = save.arm.indexOf(i) >= 0, eq = save.armEq === i; if (eqm && !own) return;
     card(swatch(a.tint), a.name, a.desc, eq ? 'مُجهّز' : own ? 'البس' : a.price + ' 💰', own ? 'g' : 'o', eq || (!own && save.coins < a.price), () => {
@@ -657,6 +688,7 @@ $('bPause').addEventListener('click', pauseGame);
 $('bMute').addEventListener('click', () => { save.mute = !save.mute; $('bMute').textContent = save.mute ? '🔇' : '🔊'; doSave(); });
 $('bAA').addEventListener('click', () => { save.aa = !save.aa; doSave(); toast(save.aa ? 'التوجيه التلقائي: شغال' : 'التوجيه التلقائي: مقفول (وجّه بإيدك)', 1300); });
 $('bAF').addEventListener('click', () => { save.af = !save.af; doSave(); toast(save.af ? 'الضرب التلقائي: شغال' : 'الضرب التلقائي: مقفول', 1300); });
+$('pFx').addEventListener('click', () => setFx(!(save.fx !== false))); $('pFx').textContent = 'الظلال والجودة العالية: ' + (save.fx !== false ? 'شغال' : 'مقفول');
 $('bEquip').addEventListener('click', () => openShop('menu', 'equip'));
 $('pEquip').addEventListener('click', () => openShop('pause', 'equip'));
 $('oEquip').addEventListener('click', () => openShop('over', 'equip'));
@@ -704,6 +736,11 @@ function step(dt) {
   if (!P.dead) { if (moving && active) playAnim(pl, 'run'); else if (P.shootT > 0 && pl.acts.shoot) playAnim(pl, 'shoot'); else playAnim(pl, 'idle'); }
   if (pl.mixer) pl.mixer.update(anim ? dt : 0);
   pl.root.position.set(P.x, 0, P.z); pl.model.rotation.y = Math.atan2(P.fx, P.fz);
+  { let tx = 0, ty = 0; const wk = Math.max(0, P.wakeT);
+    if (state === 'play' && !P.wokeFx) { P.wokeFx = true; addRing(P.x, P.z, 0.5, 2.6, 0.7, 0x9ad7ff); sparkZ(P.x, P.z, 0.3, 0xb59a7a, 18, 7); }
+    if (!P.dead) { if (wk > 0) { tx = -1.3 * wk * wk; ty = -0.9 * wk; } else if (P.hurtT > 0) tx = -0.45 * (P.hurtT / 0.3); else if (P.dashT > 0) tx = 0.6; }
+    pl.model.rotation.x = tx; pl.model.position.y = ty;
+    const hk = P.hurtT > 0 ? 1 : 0; if (pl.mats && pl.hk !== hk) { pl.hk = hk; for (const m of pl.mats) if (m.emissive) m.emissive.setRGB(hk ? 0.8 : 0, hk ? 0.08 : 0, hk ? 0.08 : 0); } }
   pl.root.visible = !(state === 'play' && P.inv > 0 && Math.floor(tAll * 14) % 2 === 0 && !P.dead);
   if (pl.guns) for (let s = 0; s < 2; s++) {
     const G = pl.guns[s]; G.visible = !P.dead && !G.userData.off; if (!G.visible) continue;
@@ -713,6 +750,7 @@ function step(dt) {
       pl.model.updateMatrixWorld(true); pl.hbs[s].getWorldPosition(tv); const k = mz * 0.3;
       G.position.set(tv.x + P.fx * k, Math.max(0.55, tv.y), tv.z + P.fz * k);
     } else { const side = s ? 0.28 : -0.28; G.position.set(P.x + P.fx * (0.25 + mz * 0.25) + P.fz * side, 1.1, P.z + P.fz * (0.25 + mz * 0.25) - P.fx * side); }
+    { const rc = (P.shootT > 0 ? P.shootT / 0.25 : 0) * 0.16; G.position.x -= P.fx * rc; G.position.z -= P.fz * rc; }
     G.rotation.y = Math.atan2(P.fx, P.fz);
   }
   ringP.position.set(P.x, 0.06, P.z); ringP.visible = !P.dead; ringP.material.color.setHex(P.bShield > 0 ? 0x7dffb0 : 0x55ddff); ringP.scale.setScalar(P.bShield > 0 ? 1.1 : 0.75);
@@ -721,14 +759,15 @@ function step(dt) {
   if (target && state === 'play' && save.aa) { ringT.visible = true; ringT.position.set(target.x, 0.07, target.z); ringT.scale.setScalar(target.r * 1.25 + Math.sin(tAll * 8) * 0.05); } else ringT.visible = false;
   for (const e of enemies) {
     if (e.mixer && Math.abs(e.x - P.x) < 30) e.mixer.update(anim ? dt : 0);
-    e.g.position.set(e.x, e.dead ? -Math.max(0, e.deadT - 1.0) * 1.2 : 0, e.z); e.model.rotation.y = Math.atan2(e.fx, e.fz); e.model.scale.setScalar(1 + e.hitT * 1.5);
+    e.g.position.set(e.x, e.dead ? -Math.max(0, e.deadT - 1.0) * 1.2 : -Math.max(0, e.rise) / 0.9 * 2.0, e.z); e.model.rotation.y = Math.atan2(e.fx, e.fz);
+    if (e.def.fbx) { if (e.dead) { e.model.rotation.x = -Math.min(1, e.deadT * 3) * 1.45; e.model.position.y = 0; } else { const mv = Math.hypot(e.x - (e.lx === undefined ? e.x : e.lx), e.z - (e.lz === undefined ? e.z : e.lz)) / Math.max(dt, 0.001) > 0.5 ? 1 : 0, ph = tAll * 9 + e.x * 3; e.lx = e.x; e.lz = e.z; e.model.position.y = Math.abs(Math.sin(ph)) * 0.14 * mv; e.model.rotation.z = Math.sin(ph) * 0.1 * mv; e.model.rotation.x = 0.1 * mv; } } e.model.scale.setScalar(1 + e.hitT * 1.5);
     { const fl = e.dead ? 0 : (e.hitT > 0 ? 1 : (e.fuse > 0 && Math.sin(tAll * 40) > 0 ? 1 : 0)), key = fl + (e.elite ? 2 : 0); if (e.flash !== key) { e.flash = key; for (const m of e.mats) if (m.emissive) m.emissive.setRGB(fl ? 0.9 : (e.elite ? 0.25 : 0), fl ? 0.15 : (e.elite ? 0.18 : 0), fl ? 0.1 : 0); } }
     const show = !e.dead && e.hp < e.maxhp; e.bar.visible = show;
     if (show) { const k = Math.max(0, e.hp / e.maxhp); e.bar.fill.scale.x = 1.24 * k; e.bar.fill.position.x = -(1 - k) * 0.62; e.bar.position.set(e.x, 2.7 * e.sc, e.z); e.bar.quaternion.copy(camera.quaternion); }
   }
   if (boss && !boss.gone) {
     if (!boss.dead) { boss.g.position.set(boss.x, Math.abs(Math.sin(tAll * 8)) * 0.06, boss.z); boss.g.rotation.z = Math.sin(tAll * 6) * 0.03; }
-    boss.model.rotation.y = Math.atan2(boss.fx, boss.fz); boss.model.scale.setScalar(1 + boss.hitT * 1.2);
+    boss.model.rotation.y = Math.atan2(boss.fx, boss.fz); boss.model.scale.setScalar(1 + boss.hitT * 1.2); if (boss.kind === 'garg' && !boss.dead) boss.model.position.y = 0.5 + Math.sin(tAll * 2) * 0.3;
   }
   for (const p of parts) if (p.life > 0) { p.life -= dt; p.vy -= 14 * dt; p.m.position.x += p.vx * dt; p.m.position.y = Math.max(0.05, p.m.position.y + p.vy * dt); p.m.position.z += p.vz * dt; if (p.life <= 0) p.m.visible = false; }
   for (let i = ftexts.length - 1; i >= 0; i--) { const f = ftexts[i]; f.t += dt; f.y += 1.4 * dt; if (f.t > 0.9) { f.el.remove(); ftexts.splice(i, 1); continue; } tv.set(f.x, f.y, f.z).project(camera); f.el.style.left = ((tv.x * 0.5 + 0.5) * innerWidth) + 'px'; f.el.style.top = ((-tv.y * 0.5 + 0.5) * innerHeight) + 'px'; f.el.style.opacity = 1 - f.t / 0.9; }
@@ -757,6 +796,23 @@ function makeThumbs() {
   } catch (e) { showErr('thumbs: ' + e.message); }
 }
 
+const FBXM = {};
+function normFBX(obj, h) {
+  obj.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(obj), sz = bb.getSize(new T.Vector3()), c = bb.getCenter(new T.Vector3()), s = h / (sz.y > 0.0001 ? sz.y : 1);
+  obj.scale.multiplyScalar(s); obj.position.set(-c.x * s, -bb.min.y * s, -c.z * s); const w = new T.Group(); w.add(obj); return w;
+}
+async function loadFBX() {
+  if (!T.FBXLoader || !window.ENEMIES) return;
+  const mgr = new T.LoadingManager(); mgr.setURLModifier(u => u.indexOf('data:') === 0 || u.indexOf('blob:') === 0 ? u : 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=');
+  let gtex = null; try { gtex = await new Promise(res => new T.TextureLoader().load('data:image/jpeg;base64,' + ENEMIES.garg_tex, t => { t.encoding = T.sRGBEncoding; res(t); }, undefined, () => res(null))); } catch (e) {}
+  for (const k of ['garg', 'horror']) {
+    try {
+      const obj = new T.FBXLoader(mgr).parse(b64buf(ENEMIES[k + '_fbx']), '');
+      obj.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const arr = Array.isArray(o.material) ? o.material : [o.material]; const nm = arr.map(m0 => { const m = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05, skinning: !!o.isSkinnedMesh }); if (k === 'garg') { m.map = (m0.map && m0.map.image && m0.map.image.width) ? m0.map : gtex; if (m.map) m.map.encoding = T.sRGBEncoding; } else { m.color.setHex(0x7fa86a); m.roughness = 0.9; } return m; }); o.material = Array.isArray(o.material) ? nm : nm[0]; });
+      FBXM[k] = normFBX(obj, k === 'garg' ? 4.6 : 2.1);
+    } catch (e) { showErr('fbx ' + k + ': ' + (e && e.message || e)); }
+  }
+}
 /* ------------------------------------------------------------------ التحميل */
 async function loadAll() {
   const keys = ['char', 'a_idle', 'a_run', 'a_shoot', 'a_death', 'sk_Minion', 'sk_Warrior', 'sk_Rogue', 'sk_Mage', 'kk_gen', 'kk_move']
@@ -767,6 +823,7 @@ async function loadAll() {
     done++; $('lfill').style.width = (done / (keys.length + 3) * 100) + '%'; if (done % 4 === 0) await new Promise(r => setTimeout(r, 0));
   }
   for (const g of ['kk_gen', 'kk_move']) if (M[g]) for (const a of M[g].animations) CL[a.name] = a;
+  await loadFBX();
   await Promise.all(Object.keys(window.LASERS || {}).map(id => new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + LASERS[id][0], t => { t.encoding = T.sRGBEncoding; LZ_TEX[id] = { t, a: LASERS[id][1] }; res(); }, undefined, () => res()); } catch (e) { res(); } })));
   await Promise.all(SKINS.map((s, i) => new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + ASSETS['skin_' + s.k], t => { t.flipY = false; t.encoding = T.sRGBEncoding; SKIN_TEX[i] = t; res(); }, undefined, () => res()); } catch (e) { res(); } })));
   try {
@@ -781,7 +838,7 @@ async function init() {
   try { await loadAll(); } catch (e) { showErr('init: ' + (e && e.message || e)); }
   $('bMute').textContent = save.mute ? '🔇' : '🔊'; $('loading').classList.add('hidden'); state = 'menu'; openMenu(); requestAnimationFrame(loop);
 }
-window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, setLevel: n => { curLevelNum = n; } };
+window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, setLevel: n => { curLevelNum = n; } };
 init();
 /* سحب يدوي للقوائم (احتياطي لو الويب فيو منع السكرول) */
 (function () {

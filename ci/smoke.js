@@ -28,6 +28,11 @@ const fs = require('fs'), path = require('path');
     await pg.screenshot({ path: path.join(outDir, '4-play-lv' + lv + '.png') });
     log.push('lv' + lv + ' kills=' + (await pg.evaluate(() => window.__game.run.kills)) + ' boss=' + (await pg.evaluate(() => !!window.__game.boss)));
   }
+  await pg.evaluate(() => { const g = window.__game; g.setLevel(6); g.startPlay(); g.spawnBoss(); for (let i = 0; i < 5; i++) g.spawnEnemy(false, 'horror'); });
+  for (let k = 0; k < 3; k++) { await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 40; j++) { g.P.hp = g.P.maxhp; g.step(1 / 60); } }); await pg.waitForTimeout(200); }
+  await pg.screenshot({ path: path.join(outDir, '6-boss.png') });
+  log.push('fbx=' + (await pg.evaluate(() => JSON.stringify(window.__game.fbx))));
+  await pg.evaluate(() => { const g = window.__game; g.save.loot = { bone: 3, crystal: 2 }; document.getElementById('pPause') && 0; });
   await pg.evaluate(() => { window.__game.useNova(); }); await pg.waitForTimeout(150);
   await pg.screenshot({ path: path.join(outDir, '5-nova.png') });
   log.push('ERRBOX-END: ' + (await pg.evaluate(() => document.getElementById('err').textContent)));
