@@ -304,7 +304,7 @@ function clearLevel() {
 }
 function buildLevel(n) {
   clearLevel(); LV = genLevel(n); const th = THEMES[(n - 1) % 3]; LV.th = th;
-  scene.background = new T.Color(th.bg); scene.fog = new T.Fog(th.fog, 38, 95); applyLights((n - 1) % 3);
+  scene.background = new T.Color(th.bg); scene.fog = new T.Fog(th.fog, 38, 95); applyLights((n - 1) % 3); setWeather((n - 1) % 3);
   lvGroup = new T.Group(); scene.add(lvGroup);
   const half = LV.half, ext = half + 6;
   const ground = new T.Mesh(planeGeo, new T.MeshLambertMaterial({ color: th.top })); ground.receiveShadow = true; ground.rotation.x = -PI / 2; ground.scale.set(400, 400, 1); ground.position.y = -0.06; lvGroup.add(ground);
@@ -523,7 +523,7 @@ function endlessTick(dt) {
   }
 }
 function die() {
-  P.dead = true; if (!pl.ual) playAnim(pl, 'death', true); sfx('hurt'); vfx('bolt', P.x, 3.0, P.z, 8, 0xffffff, 12); vfx('fire', P.x, 1.6, P.z, 5.5, 0xff5470, 10); vfx('hit', P.x, 1.2, P.z, 3.5, 0xffffff, 14); shake = 0.6;
+  P.dead = true; if (!pl.ual) playAnim(pl, 'death', true); sfx('hurt'); slowT = 1.2; slowK = 0.3; vfx('bolt', P.x, 3.0, P.z, 8, 0xffffff, 12); vfx('fire', P.x, 1.6, P.z, 5.5, 0xff5470, 10); vfx('hit', P.x, 1.2, P.z, 3.5, 0xffffff, 14); shake = 0.6;
   setTimeout(() => { if (state === 'play' && P.dead) { state = 'dead'; endRunSave(); $('overTxt').textContent = (endless ? 'صمدت ' + Math.floor(run.t) + ' ثانية (أفضل: ' + (save.st.endBest || 0) + ')  |  ' : '') + 'النقاط: ' + Math.floor(run.score) + '  |  فلوس المرحلة: ' + run.coins + '  |  قتلى: ' + run.kills; show('over'); hideHud(); } }, 1500);
 }
 function hideHud() { for (const i of ['hud', 'touch', 'wbar', 'bossbar', 'mini', 'xpbar']) $(i).classList.add('hidden'); }
@@ -554,7 +554,7 @@ function hitBoss(dmg, crit) {
   boss.hp -= dmg; boss.hitT = 0.1; ftext(boss.x, 3.2, boss.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(boss.x, boss.z, 1.2, 0xb06bff, 4, 5); if (Math.random() < 0.5) vfx('hit', boss.x + (Math.random() - 0.5) * 2, 1.6, boss.z + (Math.random() - 0.5) * 2, 2.2, 0xcfa0ff, 24); sfx('hit');
   if (boss.hp <= 0) {
     boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('crystal', 6, boss.x - 1, boss.z); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
-    banner('هزمت الزعيم!', 2600); track('boss', 1); gainLoot('key', 1, boss.x, boss.z + 1.5); sfx('boss'); vfx('fire', boss.x, 2.2, boss.z, 11, 0xffffff, 8); vfx('bolt', boss.x, 4, boss.z, 12, 0xb06bff, 10); vfx('hit', boss.x + 1.5, 1.6, boss.z, 5, 0xffd24d, 12); vfx('fire', boss.x - 2, 1.6, boss.z + 1, 6, 0xb06bff, 9); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
+    banner('هزمت الزعيم!', 2600); track('boss', 1); slowT = 1.0; slowK = 0.25; gainLoot('key', 1, boss.x, boss.z + 1.5); sfx('boss'); vfx('fire', boss.x, 2.2, boss.z, 11, 0xffffff, 8); vfx('bolt', boss.x, 4, boss.z, 12, 0xb06bff, 10); vfx('hit', boss.x + 1.5, 1.6, boss.z, 5, 0xffd24d, 12); vfx('fire', boss.x - 2, 1.6, boss.z + 1, 6, 0xb06bff, 9); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
     if (boss.ring) { scene.remove(boss.ring); boss.ring = null; }
   }
 }
@@ -908,12 +908,35 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ------------------------------------------------------------------ الحلقة */
 let last = 0, miniT = 0;
-function loop(ts) { requestAnimationFrame(loop); const dt = Math.min(0.033, (ts - last) / 1000 || 0.016); last = ts; tAll += dt; step(dt); renderer.render(scene, camera); }
+
+/* ---- طقس: أوراق / ثلج / جمر ---- */
+const WXN = 240; let WX = null, WXR = null, WXK = 0, WXDOT = null;
+function setWeather(k) {
+  if (WX) { scene.remove(WX); WX.geometry.dispose(); WX = null; }
+  if (!WXDOT) { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); WXDOT = new T.CanvasTexture(c); }
+  WXK = k; const geo = new T.BufferGeometry(); WXR = new Float32Array(WXN * 3); for (let i = 0; i < WXN; i++) { WXR[i * 3] = (Math.random() - 0.5) * 46; WXR[i * 3 + 1] = Math.random() * 16; WXR[i * 3 + 2] = (Math.random() - 0.5) * 34; }
+  geo.setAttribute('position', new T.BufferAttribute(new Float32Array(WXN * 3), 3));
+  const cfg = [{ c: 0xffe08a, s: 0.34, o: 0.85 }, { c: 0xffffff, s: 0.3, o: 0.95 }, { c: 0xffa14d, s: 0.28, o: 0.9 }][k];
+  WX = new T.Points(geo, new T.PointsMaterial({ color: cfg.c, size: cfg.s, map: WXDOT, transparent: true, opacity: cfg.o, depthWrite: false, blending: k === 2 ? T.AdditiveBlending : T.NormalBlending, fog: false }));
+  WX.frustumCulled = false; scene.add(WX);
+}
+function updWeather(dt) {
+  if (!WX) return; const p = WX.geometry.attributes.position.array, fall = [0.9, 2.4, -0.8][WXK], sw = [1.1, 0.5, 0.7][WXK];
+  for (let i = 0; i < WXN; i++) {
+    const j = i * 3; WXR[j + 1] -= fall * dt; WXR[j] += Math.sin(tAll * 0.9 + i) * sw * dt + (WXK === 0 ? 0.6 * dt : 0);
+    if (WXR[j + 1] < 0) WXR[j + 1] = 16; if (WXR[j + 1] > 16) WXR[j + 1] = 0;
+    if (WXR[j] > 23) WXR[j] -= 46; if (WXR[j] < -23) WXR[j] += 46;
+    p[j] = P.x + WXR[j]; p[j + 1] = WXR[j + 1]; p[j + 2] = P.z + WXR[j + 2] + 3;
+  }
+  WX.geometry.attributes.position.needsUpdate = true;
+}
+let slowT = 0, slowK = 0.3;
+function loop(ts) { requestAnimationFrame(loop); const dt = Math.min(0.033, (ts - last) / 1000 || 0.016); last = ts; let sd = dt; if (slowT > 0) { slowT -= dt; sd = dt * slowK; } tAll += sd; step(sd); renderer.render(scene, camera); }
 function step(dt) {
   if (!LV || !pl.root) return;
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
-  flash = Math.max(0, flash - dt * 2.5); $('dmgflash').style.opacity = flash;
+  flash = Math.max(0, flash - dt * 2.5); $('dmgflash').style.opacity = flash; updWeather(dt);
   const active = state === 'play', anim = active || state === 'menu' || state === 'dead' || state === 'win';
   if (active) {
     run.t += dt; if (endless) endlessTick(dt); updatePlayer(dt);
