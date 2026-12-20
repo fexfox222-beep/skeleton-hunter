@@ -864,7 +864,7 @@ async function loadFBX() {
           const lm = {};
           for (const o of groups[nm]) {
             o.frustumCulled = false; const col = new T.Color(c[0]); col.offsetHSL(0, 0, (((o.id * 37) % 11) - 5) * 0.012); o.material = new T.MeshStandardMaterial({ color: col, roughness: 0.9, metalness: 0.03 });
-            const kind = /_(Arm|ForeArm|Hand)_/.test(o.name) ? 'arm' : (/_(Thigh|Calf|Foot|Toe)/.test(o.name) ? 'leg' : null);
+            const kind = null; /* limb animation disabled: pivots unreliable */
             if (!kind) continue; const bb = new T.Box3().setFromObject(o), side = (bb.min.x + bb.max.x) / 2 > 0 ? 1 : -1, key = kind + side;
             (lm[key] = lm[key] || { kind, side, meshes: [], box: new T.Box3() }).meshes.push(o); lm[key].box.union(bb);
           }
