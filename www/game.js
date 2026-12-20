@@ -817,7 +817,9 @@ async function loadFBX() {
     try {
       const obj = new T.FBXLoader(mgr).parse(b64buf(ENEMIES[k + '_fbx']), '');
       obj.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const arr = Array.isArray(o.material) ? o.material : [o.material]; const nm = arr.map(m0 => { const m = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05, skinning: !!o.isSkinnedMesh }); if (k === 'garg') { m.map = (m0.map && m0.map.image && m0.map.image.width) ? m0.map : gtex; if (m.map) m.map.encoding = T.sRGBEncoding; } else { m.color.setHex(0x7fa86a); m.roughness = 0.9; } return m; }); o.material = Array.isArray(o.material) ? nm : nm[0]; });
-      FBXM[k] = normFBX(obj, k === 'garg' ? 4.6 : 2.1);
+      const info = { anims: (obj.animations || []).map(a => a.name + ':' + a.duration.toFixed(2)), bones: [], meshes: [] };
+      obj.traverse(o => { if (o.isBone) info.bones.push(o.name); if (o.isMesh) { const a = o.geometry.attributes; info.meshes.push((o.isSkinnedMesh ? 'S:' : 'M:') + o.name + ' attrs=' + Object.keys(a).join(',') + ' v=' + (a.position ? a.position.count : 0)); } });
+      FBXM[k] = normFBX(obj, k === 'garg' ? 4.6 : 2.1); info.size = new T.Box3().setFromObject(FBXM[k]).getSize(new T.Vector3()).toArray().map(v => +v.toFixed(2)); FBXM[k].userData.info = info;
     } catch (e) { showErr('fbx ' + k + ': ' + (e && e.message || e)); }
   }
 }
@@ -846,7 +848,7 @@ async function init() {
   try { await loadAll(); } catch (e) { showErr('init: ' + (e && e.message || e)); }
   $('bMute').textContent = save.mute ? '🔇' : '🔊'; $('loading').classList.add('hidden'); state = 'menu'; openMenu(); requestAnimationFrame(loop);
 }
-window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, setLevel: n => { curLevelNum = n; } };
+window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, get fbxInfo() { return Object.keys(FBXM).map(k => k + ' ' + JSON.stringify(FBXM[k].userData.info)); }, setLevel: n => { curLevelNum = n; } };
 init();
 /* سحب يدوي للقوائم (احتياطي لو الويب فيو منع السكرول) */
 (function () {
