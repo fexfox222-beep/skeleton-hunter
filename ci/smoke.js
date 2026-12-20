@@ -33,6 +33,12 @@ const fs = require('fs'), path = require('path');
   await pg.screenshot({ path: path.join(outDir, '6-boss.png') });
   log.push('EN ' + (await pg.evaluate(() => window.__game.enemies.slice(0, 6).map(e => [e.fbxKey, e.dead, +e.rise.toFixed(2), +e.hp.toFixed(0), +(e.model.rotation.x).toFixed(2), +e.g.position.y.toFixed(2), (e.limbs || []).length].join(',')).join(' | '))));
   log.push('fbx=' + (await pg.evaluate(() => JSON.stringify(window.__game.fbx))));
+  await pg.evaluate(() => { const g = window.__game; g.setLevel(3); g.startPlay(); g.spawnBoss(); g.boss.x = g.P.x + 2; g.boss.z = g.P.z - 8; for (let i = 0; i < 5; i++) g.spawnEnemy(false, 'spider'); });
+  for (let k = 0; k < 3; k++) { await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 40; j++) { g.P.hp = g.P.maxhp; g.step(1 / 60); } }); await pg.waitForTimeout(200); }
+  await pg.screenshot({ path: path.join(outDir, '11-spider.png') });
+  log.push('spclips=' + (await pg.evaluate(() => JSON.stringify(window.__game.fbx))));
+  await pg.evaluate(() => { const g = window.__game; g.useNova(); for (const e of g.enemies.slice(0, 3)) { e.hp = 1; } for (let j = 0; j < 6; j++) g.step(1 / 60); }); await pg.waitForTimeout(120);
+  await pg.screenshot({ path: path.join(outDir, '12-vfx-nova.png') });
   await pg.evaluate(() => { const g = window.__game; g.save.loot = { bone: 3, crystal: 7, gem: 1 }; g.save.wlv = { 5: 2 }; g.showShop('f'); }); await pg.waitForTimeout(300);
   await pg.screenshot({ path: path.join(outDir, '7-forge.png') });
   await pg.evaluate(() => { window.__game.showShop('a'); }); await pg.waitForTimeout(300);

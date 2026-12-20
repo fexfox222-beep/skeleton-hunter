@@ -86,6 +86,7 @@ const ETYPES = {
   bomber:  { model: 'Minion',  hp: 20, spd: 4.3, dmg: 30, coin: 8,  pts: 20, r: 0.5,  sc: 0.95, move: 'Running_A', bomber: true, tint: 0xff6a3d },
   zombie:  { ual: true, hp: 70, spd: 2.3, dmg: 16, coin: 8, pts: 20, r: 0.55, sc: 1.05, move: 'Walking_A', tint: 0x86b872 },
   horror:  { fbx: 'horror', hp: 150, spd: 3.1, dmg: 26, coin: 18, pts: 45, r: 0.75, sc: 1.0, move: null },
+  spider:  { spider: true, hp: 55, spd: 4.2, dmg: 14, coin: 9, pts: 22, r: 0.7, sc: 2.0, move: 'Walking_A', tint: 0 },
   mage:    { model: 'Mage',    hp: 30, spd: 2.0, dmg: 14, coin: 10, pts: 25, r: 0.5,  sc: 0.95, move: 'Walking_C', ranged: true },
 };
 const THEMES = [
@@ -146,7 +147,7 @@ function genLevel(n) {
   const boss = n % 3 === 0;
   const half = 24 + Math.min(10, n);
   const total = Math.min(320, 40 + 14 * n), aliveCap = Math.min(40, 10 + 2 * n);
-  const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 2) types.push('zombie'); if (n >= 4) types.push('zombie'); if (n >= 8) types.push('zombie'); if (n >= 4) types.push('horror'); if (n >= 7) types.push('horror');
+  const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 2) types.push('zombie'); if (n >= 4) types.push('zombie'); if (n >= 8) types.push('zombie'); if (n >= 3) types.push('spider'); if (n >= 6) types.push('spider'); if (n >= 4) types.push('horror'); if (n >= 7) types.push('horror');
   const obst = [], cnt = Math.min(34, 14 + n * 2);
   for (let i = 0, tries = 0; i < cnt && tries < 400; tries++) {
     const x = (R() * 2 - 1) * (half - 3), z = (R() * 2 - 1) * (half - 3), rock = R() < 0.3, r = rock ? 0.75 : 0.9;
@@ -331,7 +332,7 @@ function makeBar() { const g = new T.Group(); const bg = new T.Mesh(planeGeo, ne
 function spawnEnemy(menuMode, force) {
   const n = LV.n, half = LV.half; let x, z, tries = 0;
   do { const a = Math.random() * PI * 2, d = menuMode ? 5 + Math.random() * 8 : 15 + Math.random() * 9; x = clamp(P.x + Math.cos(a) * d, -half + 1.5, half - 1.5); z = clamp(P.z + Math.sin(a) * d, -half + 1.5, half - 1.5); tries++; } while (tries < 20 && (Math.hypot(x - P.x, z - P.z) < (menuMode ? 4 : 12) || LV.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)));
-  let type = force || LV.types[Math.floor(Math.random() * LV.types.length)]; if (ETYPES[type].fbx && (ETYPES[type].fbx === 'horror' ? !HLIST.length : !FBXM[ETYPES[type].fbx])) type = 'warrior'; const def = ETYPES[type], elite = !def.bomber && n >= 3 && Math.random() < Math.min(0.22, 0.06 + 0.02 * n), eK = elite ? 1.3 : 1;
+  let type = force || LV.types[Math.floor(Math.random() * LV.types.length)]; if (ETYPES[type].spider && !FBXM.spider) type = 'rogue'; if (ETYPES[type].fbx && (ETYPES[type].fbx === 'horror' ? !HLIST.length : !FBXM[ETYPES[type].fbx])) type = 'warrior'; const def = ETYPES[type], elite = !def.bomber && n >= 3 && Math.random() < Math.min(0.22, 0.06 + 0.02 * n), eK = elite ? 1.3 : 1;
   const hpf = 1 + 0.2 * (n - 1), spf = Math.min(1.55, 1 + 0.04 * (n - 1)), dmf = 1 + 0.12 * (n - 1);
   const e = { type, def, elite, sc: def.sc * eK, fuse: 0, flash: -1, mats: [], x, z, vx: 0, vz: 0, kx: 0, kz: 0, r: def.r * eK, hp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), maxhp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), spd: def.spd * spf * (0.9 + Math.random() * 0.2), dmg: Math.round(def.dmg * dmf * (elite ? 1.3 : 1)), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, shootCd: 1 + Math.random() * 2, acts: {}, cur: '', lockT: 0, rise: menuMode ? 0 : 0.9, g: new T.Group(), bar: makeBar(), mixer: null, strafe: Math.random() < 0.5 ? 1 : -1 };
   const hk = def.fbx === 'horror' ? HLIST[Math.floor(Math.random() * HLIST.length)] : null; e.fbxKey = hk;
@@ -344,6 +345,13 @@ function spawnEnemy(menuMode, force) {
     if (walk) walk.timeScale = clamp(e.spd / 2.2, 0.8, 2.2); if (scr) scr.timeScale = 2.2; if (hit) hit.timeScale = 1.8;
     Object.assign(e.acts, { Walking_A: walk, Walking_B: walk, Walking_C: walk, Running_A: walk, Idle_A: idle, Idle_B: idle, Throw: scr, Hit: hit, Spawn_Ground: act('LayToIdle') });
     for (const k of Object.keys(e.acts)) if (!e.acts[k]) delete e.acts[k];
+    e.mixer.update(Math.random() * 2);
+  } else if (def.spider && FBXM.spider) {
+    const model = T.SkeletonUtils.clone(FBXM.spider); model.scale.setScalar(def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); if (elite) o.material.color.setHex(0xffd24d); e.mats.push(o.material); } });
+    e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model); e.mixer = new T.AnimationMixer(model);
+    const wk = SPCL.Walking && e.mixer.clipAction(SPCL.Walking), id = SPCL.Idle && e.mixer.clipAction(SPCL.Idle), at = SPCL.Attack && e.mixer.clipAction(SPCL.Attack);
+    if (wk) wk.timeScale = 1.5; if (at) at.timeScale = 1.6;
+    Object.assign(e.acts, { Walking_A: wk, Idle_A: id, Throw: at }); for (const k of Object.keys(e.acts)) if (!e.acts[k]) delete e.acts[k];
     e.mixer.update(Math.random() * 2);
   } else if (fb) {
     const model = T.SkeletonUtils.clone(fb); model.scale.setScalar(def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); for (const m of (Array.isArray(o.material) ? o.material : [o.material])) e.mats.push(m); } });
@@ -362,6 +370,7 @@ function spawnBoss() {
   boss = { x: 0, z: -LV.half + 6, vx: 0, vz: 0, kx: 0, kz: 0, r: 1.7, hp: maxhp, maxhp, dmg: Math.round(24 * (1 + 0.12 * (n - 1))), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, slamCd: 4, shootCd: 2.5, slam: 0, slamX: 0, slamZ: 0, g: new T.Group(), ring: null };
   boss.kind = (n % 6 === 0 && FBXM.garg) ? 'garg' : 'spider';
   if (boss.kind === 'garg') { const s = T.SkeletonUtils.clone(FBXM.garg); castAll(s); s.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); }); boss.model = new T.Group(); boss.model.rotation.order = 'YXZ'; boss.model.add(s); boss.r = 1.9; }
+  else if (FBXM.spider) { const s = T.SkeletonUtils.clone(FBXM.spider); s.scale.setScalar(6.2); castAll(s); s.traverse(o => { if (o.isMesh) o.material = o.material.clone(); }); boss.model = new T.Group(); boss.model.add(s); boss.mixer = new T.AnimationMixer(s); boss.acts = {}; for (const k of ['Walking', 'Idle', 'Attack']) if (SPCL[k]) boss.acts[k] = boss.mixer.clipAction(SPCL[k]); if (boss.acts.Walking) boss.acts.Walking.timeScale = 1.3; boss.lockT = 0; playAnim(boss, 'Walking'); boss.r = 2.0; }
   else if (SPIDER) { const s = SPIDER.clone(true); castAll(s); s.scale.setScalar(3.8); boss.model = new T.Group(); boss.model.add(s); }
   else { const bx = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0x552266 })); bx.scale.set(3, 1.4, 3.4); bx.position.y = 0.7; boss.model = new T.Group(); boss.model.add(bx); }
   boss.g.add(boss.model); boss.g.position.set(boss.x, 0, boss.z); scene.add(boss.g);
@@ -581,7 +590,7 @@ function updateEnemy(e, dt) {
   if (e.def.bomber) {
     if (e.fuse <= 0 && dist < 2.6 && !P.dead) e.fuse = 0.7;
     if (e.fuse > 0) { e.fuse -= dt; if (e.fuse <= 0) { addRing(e.x, e.z, 0.5, 3.3, 0.3, 0xff7a2a); vfx('fire', e.x, 1.6, e.z, 6.5, 0xffffff, 16); sparkZ(e.x, e.z, 0.8, 0xff9a3d, 20, 10); shake = Math.max(shake, 0.3); sfx('nova'); if (!P.dead && Math.hypot(P.x - e.x, P.z - e.z) < 3.3 + PR) hurtPlayer(e.dmg, e.x, e.z); e.hp = 0; killEnemy(e); return; } }
-  } else if (!P.dead && e.atkCd <= 0 && dist < e.r + PR + 0.25) { e.atkCd = 0.9; hurtPlayer(e.dmg, e.x, e.z); if (e.def.ual && e.acts.Throw) { playAnim(e, 'Throw', true); e.lockT = 0.45; } }
+  } else if (!P.dead && e.atkCd <= 0 && dist < e.r + PR + 0.25) { e.atkCd = 0.9; hurtPlayer(e.dmg, e.x, e.z); if ((e.def.ual || e.def.spider) && e.acts.Throw) { playAnim(e, 'Throw', true); e.lockT = 0.45; } }
 }
 function updateBoss(dt) {
   const b = boss; if (!b) return;
@@ -596,7 +605,7 @@ function updateBoss(dt) {
     b.slam -= dt; if (b.ring) b.ring.material.opacity = 0.4 + 0.4 * Math.sin(tAll * 30);
     if (b.slam <= 0) { addRing(b.slamX, b.slamZ, 0.5, 4.2, 0.35, 0xff8a3d); vfx('fire', b.slamX, 1.8, b.slamZ, 8, 0xffffff, 14); shake = 0.5; sfx('boss'); if (Math.hypot(P.x - b.slamX, P.z - b.slamZ) < 4.2 + PR) hurtPlayer(Math.round(b.dmg * 1.1), b.slamX, b.slamZ); sparkZ(b.slamX, b.slamZ, 0.5, 0xcccccc, 14, 8); if (b.ring) { scene.remove(b.ring); b.ring = null; } }
   } else if (b.slamCd <= 0 && !P.dead) {
-    b.slam = 0.85; b.slamCd = Math.max(2.6, 5 - LV.n * 0.12); b.slamX = P.x; b.slamZ = P.z; b.ring = mkRing(0xff3d3d, 0.7); b.ring.scale.setScalar(4.2); b.ring.position.set(P.x, 0.09, P.z); scene.add(b.ring);
+    if (b.acts && b.acts.Attack) { playAnim(b, 'Attack', true); b.lockT = 0.9; } b.slam = 0.85; b.slamCd = Math.max(2.6, 5 - LV.n * 0.12); b.slamX = P.x; b.slamZ = P.z; b.ring = mkRing(0xff3d3d, 0.7); b.ring.scale.setScalar(4.2); b.ring.position.set(P.x, 0.09, P.z); scene.add(b.ring);
   }
   if (b.shootCd <= 0 && !P.dead) { b.shootCd = Math.max(1.6, 3 - LV.n * 0.08); const n = LV.n >= 6 ? 7 : 5; for (let i = 0; i < n; i++) { const a = Math.atan2(ux, uz) + (i - (n - 1) / 2) * 0.22; addBullet(ebullets, { x: b.x + Math.sin(a) * 1.6, z: b.z + Math.cos(a) * 1.6, y: 1.0, vx: Math.sin(a) * 8.5, vz: Math.cos(a) * 8.5, dmg: Math.round(b.dmg * 0.55), life: 2.6, col: 0x7dff3d, sz: 0.34, friendly: false }); } sfx('boss'); }
   if (!P.dead && b.atkCd <= 0 && dist < b.r + PR + 0.2) { b.atkCd = 0.9; hurtPlayer(b.dmg, b.x, b.z); }
@@ -867,6 +876,7 @@ function step(dt) {
   for (const e of enemies) {
     if (e.mixer && Math.abs(e.x - P.x) < 30) e.mixer.update(anim ? dt : 0);
     e.g.position.set(e.x, e.dead ? -Math.max(0, e.deadT - 1.0) * 1.2 : (e.spawnAnim ? 0 : -Math.max(0, e.rise) / 0.9 * 2.0), e.z); e.model.rotation.y = Math.atan2(e.fx, e.fz);
+    if (e.def.spider && e.dead) { e.model.rotation.z = Math.min(1, e.deadT * 3) * 3.14; e.model.position.y = 0.4; }
     if (e.def.fbx || e.def.ual) { if (e.dead) { e.model.rotation.x = -Math.min(1, e.deadT * 3) * 1.45; e.model.position.y = 0; } else if (e.def.fbx) { const mv = Math.hypot(e.x - (e.lx === undefined ? e.x : e.lx), e.z - (e.lz === undefined ? e.z : e.lz)) / Math.max(dt, 0.001) > 0.5 ? 1 : 0, ph = tAll * 9 + e.x * 3; e.lx = e.x; e.lz = e.z; e.model.position.y = Math.abs(Math.sin(ph)) * 0.14 * mv; e.model.rotation.z = Math.sin(ph) * 0.06 * mv; e.model.rotation.x = 0.1 * mv; if (e.limbs) { const sw = Math.sin(ph) * 0.85 * mv, idle = Math.sin(tAll * 2 + e.x) * 0.04; for (const l of e.limbs) { if (l.kind === 'leg') l.o.rotation.x = sw * l.side; else { l.o.rotation.z = (l.side > 0 ? -1.15 : 1.15) + idle; l.o.rotation.x = -sw * l.side * 0.6; } } } } } e.model.scale.setScalar(1 + e.hitT * 1.5);
     { const fl = e.dead ? 0 : (e.hitT > 0 ? 1 : (e.fuse > 0 && Math.sin(tAll * 40) > 0 ? 1 : 0)), key = fl + (e.elite ? 2 : 0); if (e.flash !== key) { e.flash = key; for (const m of e.mats) if (m.emissive) m.emissive.setRGB(fl ? 0.9 : (e.elite ? 0.25 : 0), fl ? 0.15 : (e.elite ? 0.18 : 0), fl ? 0.1 : 0); } }
     const show = !e.dead && e.hp < e.maxhp; e.bar.visible = show;
@@ -874,6 +884,7 @@ function step(dt) {
   }
   if (boss && !boss.gone) {
     if (!boss.dead) { boss.g.position.set(boss.x, Math.abs(Math.sin(tAll * 8)) * 0.06, boss.z); boss.g.rotation.z = Math.sin(tAll * 6) * 0.03; }
+    if (boss.mixer) { boss.lockT -= dt; if (boss.lockT <= 0 && !boss.dead) playAnim(boss, 'Walking'); boss.mixer.update(boss.dead ? 0 : dt); }
     boss.model.rotation.y = Math.atan2(boss.fx, boss.fz); boss.model.scale.setScalar(1 + boss.hitT * 1.2); if (boss.kind === 'garg' && !boss.dead) boss.model.position.y = 0.5 + Math.sin(tAll * 2) * 0.3;
   }
   for (const p of parts) if (p.life > 0) { p.life -= dt; p.vy -= 14 * dt; p.m.position.x += p.vx * dt; p.m.position.y = Math.max(0.05, p.m.position.y + p.vy * dt); p.m.position.z += p.vz * dt; if (p.life <= 0) p.m.visible = false; }
@@ -909,7 +920,24 @@ function normFBX(obj, h) {
   obj.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(obj), sz = bb.getSize(new T.Vector3()), c = bb.getCenter(new T.Vector3()), s = h / (sz.y > 0.0001 ? sz.y : 1);
   obj.scale.multiplyScalar(s); obj.position.set(-c.x * s, -bb.min.y * s, -c.z * s); const w = new T.Group(); w.add(obj); return w;
 }
+function normFBXw(obj, w) {
+  obj.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(obj), sz = bb.getSize(new T.Vector3()), c = bb.getCenter(new T.Vector3()), s = w / Math.max(sz.x, sz.z, 0.0001);
+  obj.scale.multiplyScalar(s); obj.position.set(-c.x * s, -bb.min.y * s, -c.z * s); const g = new T.Group(); g.add(obj); return g;
+}
+const SPCL = {};
+async function loadSpider() {
+  if (!T.FBXLoader || !window.SPIDERS) return;
+  try {
+    const mgr = new T.LoadingManager(); mgr.setURLModifier(u => u.indexOf('data:') === 0 || u.indexOf('blob:') === 0 ? u : 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=');
+    const tex = await new Promise(res => new T.TextureLoader().load('data:image/jpeg;base64,' + SPIDERS.tex, t => { t.encoding = T.sRGBEncoding; res(t); }, undefined, () => res(null)));
+    const obj = new T.FBXLoader(mgr).parse(b64buf(SPIDERS.fbx), '');
+    obj.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const m0 = Array.isArray(o.material) ? o.material[0] : o.material; const m = new T.MeshStandardMaterial({ roughness: 0.6, metalness: 0.1 }); m.map = (m0 && m0.map && m0.map.image && m0.map.image.width) ? m0.map : tex; if (m.map) m.map.encoding = T.sRGBEncoding; if (o.isSkinnedMesh) m.skinning = true; o.material = m; });
+    for (const a of obj.animations) SPCL[a.name.split('|').pop()] = a;
+    FBXM.spider = normFBXw(obj, 1.0);
+  } catch (e) { showErr('spider fbx: ' + (e && e.message || e)); }
+}
 async function loadFBX() {
+  await loadSpider();
   if (!T.FBXLoader || !window.ENEMIES) return;
   const mgr = new T.LoadingManager(); mgr.setURLModifier(u => u.indexOf('data:') === 0 || u.indexOf('blob:') === 0 ? u : 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=');
   let gtex = null; try { gtex = await new Promise(res => new T.TextureLoader().load('data:image/jpeg;base64,' + ENEMIES.garg_tex, t => { t.encoding = T.sRGBEncoding; res(t); }, undefined, () => res(null))); } catch (e) {}
