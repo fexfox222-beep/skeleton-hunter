@@ -68,10 +68,10 @@ const BASE_RUN = 6.6, PR = 0.45;
 
 /* ------------------------------------------------------------------ الحفظ */
 const SAVE_KEY = 'skeleton_hunter_ahmed_v2';
-const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 0, mute: false, aa: false, af: false, arm: [0], armEq: 0 });
+const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 0, mute: false, aa: false, af: false, arm: [0], armEq: 0, eq2: -1 });
 let save = DEF_SAVE();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (e) {}
-if (!save.up) save.up = {}; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
+if (!save.up) save.up = {}; if (save.eq2 === undefined) save.eq2 = -1; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
 function doSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 const upLv = k => save.up[k] || 0;
 
@@ -158,7 +158,7 @@ function mkRing(col, op) { const m = new T.Mesh(ringGeo, new T.MeshBasicMaterial
 
 /* ------------------------------------------------------------------ الحالة */
 let state = 'load', shopFrom = 'menu', LV = null, lvGroup = null, curLevelNum = Math.min(save.unlocked, 999);
-const P = { x: 0, z: 0, vx: 0, vz: 0, kx: 0, kz: 0, fx: 0, fz: 1, hp: 100, maxhp: 100, inv: 0, dead: false, fireCd: 0, dashT: 0, dashCd: 0, novaCd: 0, combo: 0, comboT: 0, shootT: 0, dvx: 0, dvz: 0, pk: {}, bRage: 0, bShield: 0, bDmg: 0, ax: 0, az: 1 };
+const P = { x: 0, z: 0, vx: 0, vz: 0, kx: 0, kz: 0, fx: 0, fz: 1, hp: 100, maxhp: 100, inv: 0, dead: false, fireCd: 0, fireCd2: 0, dashT: 0, dashCd: 0, novaCd: 0, combo: 0, comboT: 0, shootT: 0, dvx: 0, dvz: 0, pk: {}, bRage: 0, bShield: 0, bDmg: 0, ax: 0, az: 1 };
 const run = { coins: 0, score: 0, kills: 0, t: 0, spawned: 0, xp: 0, lvl: 1, pend: 0 };
 let enemies = [], boss = null, bullets = [], ebullets = [], pickups = [], rings = [], target = null, spawnT = 0;
 let shake = 0, camX = 0, camZ = 0, flash = 0, tAll = 0;
@@ -178,8 +178,8 @@ function playAnim(o, name, once) {
 
 /* ------------------------------------------------------------------ اللاعب */
 function buildPlayer() {
-  if (pl.root) { scene.remove(pl.root); scene.remove(pl.gun); }
-  pl.hb = null; pl.root = new T.Group(); pl.acts = {}; pl.cur = ''; pl.mixer = null; pl.hand = null;
+  if (pl.root) { scene.remove(pl.root); for (const G of pl.guns || []) scene.remove(G); }
+  pl.hbs = [null, null]; pl.root = new T.Group(); pl.acts = {}; pl.cur = ''; pl.mixer = null; pl.hand = null;
   const base = M.char;
   if (base) {
     const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(0.58);
@@ -189,22 +189,25 @@ function buildPlayer() {
     for (const k of ['idle', 'run', 'shoot', 'death']) { const gl = M['a_' + k]; if (gl) { const c = pickClip(gl); if (c) pl.acts[k] = pl.mixer.clipAction(c); } }
   } else { const b = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0x3d7bff })); b.scale.set(0.7, 1.7, 0.5); b.position.y = 0.85; pl.model = new T.Group(); pl.model.add(b); pl.root.add(pl.model); }
   pl.root.add(mkShadow(1.0));
-  pl.gun = new T.Group(); scene.add(pl.gun); scene.add(pl.root);
+  pl.guns = [new T.Group(), new T.Group()]; pl.gun = pl.guns[0]; pl.mz = [1, 1]; scene.add(pl.guns[0]); scene.add(pl.guns[1]); scene.add(pl.root);
   if (!ringP) { ringP = mkRing(0x55ddff, 0.9); ringP.scale.setScalar(0.75); ringT = mkRing(0xff3355, 0.9); ringT.scale.setScalar(0.9); scene.add(ringP); scene.add(ringT); }
   if (!aimLine) { aimLine = new T.Mesh(aimGeo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false })); aimLine.position.y = 0.07; scene.add(aimLine); }
   playAnim(pl, 'idle');
 }
 function equipGun() {
-  const w = WEAPONS[save.eq]; if (!pl.gun) return;
-  while (pl.gun.children.length) pl.gun.remove(pl.gun.children[0]);
-  const m = M['bl_' + w.k]; let g;
-  if (m) {
-    g = m.scene.clone(true); const bb = new T.Box3().setFromObject(g), sz = bb.getSize(new T.Vector3());
-    const s = w.len * 1.15 / (sz.z > 0.01 ? sz.z : 1); g.scale.setScalar(s);
-    const cen = bb.getCenter(new T.Vector3()); g.position.set(-cen.x * s, -cen.y * s, -cen.z * s);
-  } else { g = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0x333333 })); g.scale.set(0.15, 0.2, w.len); }
-  const wrap = new T.Group(); wrap.add(g); pl.gun.add(wrap); pl.muzzle = w.len * 0.6 + 0.35;
-  buildWeaponBar();
+  if (!pl.guns) return;
+  [save.eq, save.eq2].forEach((wi, s) => {
+    const G = pl.guns[s]; while (G.children.length) G.remove(G.children[0]);
+    if (wi === undefined || wi < 0 || !WEAPONS[wi]) { G.userData.off = true; return; }
+    G.userData.off = false; const w = WEAPONS[wi], m = M['bl_' + w.k]; let g;
+    if (m) {
+      g = m.scene.clone(true); const bb = new T.Box3().setFromObject(g), sz = bb.getSize(new T.Vector3());
+      const sc = w.len * 1.15 / (sz.z > 0.01 ? sz.z : 1); g.scale.setScalar(sc);
+      const cen = bb.getCenter(new T.Vector3()); g.position.set(-cen.x * sc, -cen.y * sc, -cen.z * sc);
+    } else { g = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0x333333 })); g.scale.set(0.15, 0.2, w.len); }
+    const wrap = new T.Group(); wrap.add(g); G.add(wrap); pl.mz[s] = w.len * 0.6 + 0.35;
+  });
+  pl.muzzle = pl.mz[0]; buildWeaponBar();
 }
 
 /* ------------------------------------------------------------------ بناء المرحلة */
@@ -235,7 +238,7 @@ function buildLevel(n) {
   for (const o of LV.obst) { const key = o.rock ? 'rocks' : th.trees[Math.floor(o.k * 10) % th.trees.length]; const m = prop('p_' + key, o.rock ? 2.4 : o.s * 0.85); m.position.set(o.x, 0, o.z); m.rotation.y = o.k * 6.28; lvGroup.add(m); }
   for (const d of LV.decor) { if (LV.obst.some(o => Math.hypot(o.x - d.x, o.z - d.z) < 2)) continue; const m = prop('p_flowers', 1.8); m.position.set(d.x, 0, d.z); m.rotation.y = d.k * 6; lvGroup.add(m); }
   for (let a = -half - 1.5; a <= half + 1.5; a += 3) for (const [x, z] of [[a, -half - 1.8], [a, half + 1.8], [-half - 1.8, a], [half + 1.8, a]]) { const m = prop('p_' + th.trees[Math.floor(R() * 10) % th.trees.length], 2.3 + R() * 0.6); m.position.set(x + (R() - 0.5), 0, z + (R() - 0.5)); m.rotation.y = R() * 6; lvGroup.add(m); }
-  P.x = 0; P.z = 0; P.vx = P.vz = P.kx = P.kz = 0; P.fx = 0; P.fz = 1; P.dead = false; P.inv = 0; P.combo = 0; P.dashT = 0; P.dashCd = 0; P.novaCd = 0; P.fireCd = 0; P.pk = {}; P.bRage = P.bShield = P.bDmg = 0; inp.aim = false;
+  P.x = 0; P.z = 0; P.vx = P.vz = P.kx = P.kz = 0; P.fx = 0; P.fz = 1; P.dead = false; P.inv = 0; P.combo = 0; P.dashT = 0; P.dashCd = 0; P.novaCd = 0; P.fireCd = 0; P.fireCd2 = 0; P.pk = {}; P.bRage = P.bShield = P.bDmg = 0; inp.aim = false;
   P.maxhp = maxHpNow(); P.hp = P.maxhp;
   run.coins = 0; run.score = 0; run.kills = 0; run.t = 0; run.spawned = 0; spawnT = 0.5; run.xp = 0; run.lvl = 1; run.pend = 0;
   camX = 0; camZ = 0;
@@ -297,18 +300,28 @@ function banner(s, ms) { const t = $('banner'); t.textContent = s; t.style.opaci
 function addRing(x, z, r0, r1, dur, col) { const m = mkRing(col, 0.8); m.position.set(x, 0.08, z); m.scale.setScalar(r0); scene.add(m); rings.push({ m, r0, r1, dur, t: 0 }); }
 
 /* ------------------------------------------------------------------ القتال */
+const LZ_TEX = {}, LZ_MAT = {}, LZ_GEO = new T.PlaneGeometry(1, 1);
+const LZ_OF = { a: '01', d: '18', h: '19', e: '11', l: '14', n: '56', r: '62' };
+function lzMat(id) { return LZ_MAT[id] || (LZ_TEX[id] ? (LZ_MAT[id] = new T.MeshBasicMaterial({ map: LZ_TEX[id].t, transparent: true, depthWrite: false })) : null); }
 function addBullet(list, o) {
-  const m = new T.Mesh(sphereGeo, basicMat(o.col)); m.rotation.y = Math.atan2(o.vx, o.vz); m.scale.set(o.sz, o.sz, o.sz * (o.friendly ? 2.6 : 1.2)); m.position.set(o.x, o.y || 1.1, o.z); const gl = new T.Mesh(sphereGeo, glowMat(o.col)); gl.scale.setScalar(2.2); m.add(gl); scene.add(m);
+  const id = o.lz || (o.friendly ? '01' : '02'), mat = lzMat(id); let m;
+  if (mat) {
+    m = new T.Group(); const L = o.friendly ? (0.9 + o.sz * 4) * (o.crit ? 1.3 : 1) : 1.1 + o.sz * 1.5, p = new T.Mesh(LZ_GEO, mat);
+    p.rotation.x = -Math.PI / 2; p.scale.set(L, L / LZ_TEX[id].a, 1); p.renderOrder = 5; m.add(p); m.rotation.y = Math.atan2(-o.vz, o.vx);
+  } else { m = new T.Mesh(sphereGeo, basicMat(o.col)); m.rotation.y = Math.atan2(o.vx, o.vz); m.scale.set(o.sz, o.sz, o.sz * (o.friendly ? 2.6 : 1.2)); const gl = new T.Mesh(sphereGeo, glowMat(o.col)); gl.scale.setScalar(2.2); m.add(gl); }
+  m.position.set(o.x, o.y || 1.1, o.z); scene.add(m);
   o.m = m; o.hit = []; list.push(o);
 }
-function curStats() { const w = WEAPONS[save.eq]; return { w, dmg: w.dmg * (1 + 0.12 * upLv('dmg')) * (1 + 0.2 * pkv('dmg')) * (P.bDmg > 0 ? 2 : 1), rate: w.rate / (1 + 0.08 * upLv('rate')) / (1 + 0.15 * pkv('rate')) / (P.bRage > 0 ? 2 : 1), spd: BASE_RUN * (1 + 0.05 * upLv('spd')) * (1 + 0.1 * pkv('spd')) }; }
-function fire(dx, dz) {
-  const s = curStats(), w = s.w; P.fireCd = s.rate; P.shootT = 0.25;
-  const base = Math.atan2(dx, dz), mx = P.x + dx * (0.35 + pl.muzzle * 0.6), mz = P.z + dz * (0.35 + pl.muzzle * 0.6);
+function curStats(wi) { const w = WEAPONS[wi === undefined ? save.eq : wi]; return { w, dmg: w.dmg * (1 + 0.12 * upLv('dmg')) * (1 + 0.2 * pkv('dmg')) * (P.bDmg > 0 ? 2 : 1), rate: w.rate / (1 + 0.08 * upLv('rate')) / (1 + 0.15 * pkv('rate')) / (P.bRage > 0 ? 2 : 1), spd: BASE_RUN * (1 + 0.05 * upLv('spd')) * (1 + 0.1 * pkv('spd')) }; }
+function fire(dx, dz, slot) {
+  const wi = slot ? save.eq2 : save.eq; if (wi === undefined || wi < 0) return;
+  const s = curStats(wi), w = s.w; if (slot) P.fireCd2 = s.rate; else P.fireCd = s.rate; P.shootT = 0.25;
+  const G = pl.guns[slot || 0], near = Math.hypot(G.position.x - P.x, G.position.z - P.z) < 3, gx = near ? G.position.x : P.x, gz = near ? G.position.z : P.z;
+  const base = Math.atan2(dx, dz), mx = gx + dx * pl.mz[slot || 0] * 0.55, mz = gz + dz * pl.mz[slot || 0] * 0.55;
   const n = w.pel + pkv('multi'), spread = w.pel > 1 ? w.spr : 0.13, crit = 0.06 + 0.1 * pkv('crit');
   for (let i = 0; i < n; i++) {
     const off = n > 1 ? (i - (n - 1) / 2) * spread : (Math.random() - 0.5) * w.spr, a = base + off, isC = Math.random() < crit;
-    addBullet(bullets, { x: mx, z: mz, y: 1.1, vx: Math.sin(a) * w.spd, vz: Math.cos(a) * w.spd, dmg: s.dmg * (isC ? 2 : 1), crit: isC, pier: w.pier + pkv('pierce'), life: w.life, col: isC ? 0xffe14d : w.col, sz: w.sz, friendly: true });
+    addBullet(bullets, { x: mx, z: mz, y: 1.1, vx: Math.sin(a) * w.spd, vz: Math.cos(a) * w.spd, dmg: s.dmg * (isC ? 2 : 1), crit: isC, pier: w.pier + pkv('pierce'), life: w.life, col: isC ? 0xffe14d : w.col, sz: w.sz, friendly: true, lz: isC ? '18' : LZ_OF[w.k] });
   }
   sparkZ(mx, mz, 1.1, w.col, 3, 4); sfx('shoot');
 }
@@ -403,7 +416,7 @@ function updatePlayer(dt) {
   const s = curStats();
   if (P.dead) return;
   P.bRage -= dt; P.bShield -= dt; P.bDmg -= dt;
-  P.inv = Math.max(0, P.inv - dt); P.fireCd -= dt; P.comboT -= dt; if (P.comboT <= 0) P.combo = 0; P.dashCd -= dt; P.novaCd -= dt; P.shootT -= dt;
+  P.inv = Math.max(0, P.inv - dt); P.fireCd -= dt; P.fireCd2 -= dt; P.comboT -= dt; if (P.comboT <= 0) P.combo = 0; P.dashCd -= dt; P.novaCd -= dt; P.shootT -= dt;
   let mx = inp.mx + inp.kx, mz = inp.mz + inp.kz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
   let vx = mx * s.spd, vz = mz * s.spd;
   if (P.dashT > 0) { P.dashT -= dt; vx = P.dvx; vz = P.dvz; }
@@ -419,7 +432,7 @@ function updatePlayer(dt) {
   if (save.aa && target) { const dx = target.x - P.x, dz = target.z - P.z, l = Math.hypot(dx, dz) || 1; P.fx = dx / l; P.fz = dz / l; }
   else if (inp.aim && sl > 0.15) { P.fx = inp.ax / sl; P.fz = inp.az / sl; }
   else if (ml > 0.15 && !inp.aim && !inp.fire) { P.fx = mx / ml; P.fz = mz / ml; }
-  if (P.fireCd <= 0 && (inp.aim || inp.fire || (save.af && target))) fire(P.fx, P.fz);
+  if (inp.aim || inp.fire || (save.af && target)) { if (P.fireCd <= 0) fire(P.fx, P.fz, 0); if (save.eq2 >= 0 && P.fireCd2 <= 0) fire(P.fx, P.fz, 1); }
   const mag = upLv('mag') + pkv('mag'), pr = 2.6 + 1.4 * mag;
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i]; p.t += dt;
@@ -511,7 +524,7 @@ function winLevel() {
 const thumbs = {};
 function buildWeaponBar() {
   const w = $('wbar'); w.innerHTML = ''; const d = document.createElement('div'); d.className = 'box'; d.id = 'eqBtn';
-  d.innerHTML = (thumbs[save.eq] ? '<img src="' + thumbs[save.eq] + '">' : '') + '<span>تجهيز المحارب<br><small style="opacity:.8">' + WEAPONS[save.eq].name + '</small></span>';
+  d.innerHTML = (thumbs[save.eq] ? '<img src="' + thumbs[save.eq] + '">' : '') + '<span>تجهيز المحارب<br><small style="opacity:.8">' + WEAPONS[save.eq].name + (save.eq2 >= 0 ? ' + ' + WEAPONS[save.eq2].name : '') + '</small></span>';
   d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (state === 'play') openShop('play', 'equip'); }); w.appendChild(d);
 }
 function selectWeapon(i) { if (save.owned.indexOf(i) < 0) { toast('السلاح مقفول، اشتريه من المتجر', 1500); return; } if (save.eq === i) return; save.eq = i; doSave(); equipGun(); }
@@ -560,10 +573,25 @@ function renderShop() {
     c.innerHTML = (img ? '<img src="' + img + '">' : '') + '<div class="t"><b>' + title + '</b><div>' + desc + '</div>' + (bar !== undefined ? '<div class="pbar"><i style="width:' + bar + '%"></i></div>' : '') + '</div>';
     const b = document.createElement('button'); b.className = 'btn ' + btnCls; b.textContent = btnTxt; b.disabled = dis; b.addEventListener('click', fn); c.appendChild(b); L.appendChild(c);
   };
+  if (shopTab === 'w' && eqm) {
+    const hd = document.createElement('div'); hd.className = 'card';
+    hd.innerHTML = '<div class="t"><b>اليمين: ' + WEAPONS[save.eq].name + '</b><div>الشمال: ' + (save.eq2 >= 0 ? WEAPONS[save.eq2].name : 'فاضية (ضيف سلاح تاني تضرب بالاتنين)') + '</div></div>';
+    if (save.eq2 >= 0) { const b = document.createElement('button'); b.className = 'btn o'; b.textContent = 'فضّي الشمال'; b.addEventListener('click', () => { save.eq2 = -1; doSave(); equipGun(); renderShop(); }); hd.appendChild(b); }
+    L.appendChild(hd);
+  }
   if (shopTab === 'w') WEAPONS.forEach((w, i) => {
-    const own = save.owned.indexOf(i) >= 0, eq = save.eq === i; if (eqm && !own) return;
-    card(thumbs[i], w.name, 'ضرر ' + w.dmg + (w.pel > 1 ? ' x' + w.pel : '') + ' | ' + (1 / w.rate).toFixed(1) + ' طلقة/ث' + (w.pier ? ' | يخترق ' + w.pier : ''), eq ? 'مُجهّز' : own ? 'استخدم' : w.price + ' 💰', own ? 'g' : 'o', eq || (!own && save.coins < w.price), () => {
-      if (own) save.eq = i; else { save.coins -= w.price; save.owned.push(i); save.eq = i; sfx('buy'); } doSave(); renderShop();
+    const own = save.owned.indexOf(i) >= 0, eq = save.eq === i || save.eq2 === i; if (eqm && !own) return;
+    const desc = 'ضرر ' + w.dmg + (w.pel > 1 ? ' x' + w.pel : '') + ' | ' + (1 / w.rate).toFixed(1) + ' طلقة/ث' + (w.pier ? ' | يخترق ' + w.pier : '');
+    if (eqm) {
+      const c = document.createElement('div'); c.className = 'card'; c.innerHTML = (thumbs[i] ? '<img src="' + thumbs[i] + '">' : '') + '<div class="t"><b>' + w.name + '</b><div>' + desc + '</div></div>';
+      [['يمين', 'eq'], ['شمال', 'eq2']].forEach(([lb, key]) => {
+        const b = document.createElement('button'); b.className = 'btn ' + (save[key] === i ? 'o' : 'g'); b.style.minWidth = '64px'; b.textContent = save[key] === i ? lb + ' ✓' : lb;
+        b.addEventListener('click', () => { save[key] = i; doSave(); equipGun(); renderShop(); }); c.appendChild(b);
+      });
+      L.appendChild(c); return;
+    }
+    card(thumbs[i], w.name, desc, eq ? 'مُجهّز' : own ? 'استخدم' : w.price + ' 💰', own ? 'g' : 'o', eq || (!own && save.coins < w.price), () => {
+      if (own) save.eq = i; else { save.coins -= w.price; save.owned.push(i); save.eq = i; sfx('buy'); } doSave(); equipGun(); renderShop();
     });
   });
   if (shopTab === 'a') ARMORS.forEach((a, i) => {
@@ -677,13 +705,15 @@ function step(dt) {
   if (pl.mixer) pl.mixer.update(anim ? dt : 0);
   pl.root.position.set(P.x, 0, P.z); pl.model.rotation.y = Math.atan2(P.fx, P.fz);
   pl.root.visible = !(state === 'play' && P.inv > 0 && Math.floor(tAll * 14) % 2 === 0 && !P.dead);
-  if (pl.gun) {
-    if (!pl.hb && pl.model && pl.model.children[0]) { pl.hb = pl.model.children[0].getObjectByName('RightHand') || -1; }
-    if (pl.hb && pl.hb !== -1) {
-      pl.model.updateMatrixWorld(true); pl.hb.getWorldPosition(tv); const k = pl.muzzle * 0.3;
-      pl.gun.position.set(tv.x + P.fx * k, Math.max(0.55, tv.y), tv.z + P.fz * k);
-    } else pl.gun.position.set(P.x + P.fx * (0.25 + pl.muzzle * 0.25) - P.fz * 0.28, 1.1, P.z + P.fz * (0.25 + pl.muzzle * 0.25) + P.fx * 0.28);
-    pl.gun.rotation.y = Math.atan2(P.fx, P.fz); pl.gun.visible = !P.dead;
+  if (pl.guns) for (let s = 0; s < 2; s++) {
+    const G = pl.guns[s]; G.visible = !P.dead && !G.userData.off; if (!G.visible) continue;
+    if (!pl.hbs[s] && pl.model && pl.model.children[0]) pl.hbs[s] = pl.model.children[0].getObjectByName(s ? 'LeftHand' : 'RightHand') || -1;
+    const mz = pl.mz[s];
+    if (pl.hbs[s] && pl.hbs[s] !== -1) {
+      pl.model.updateMatrixWorld(true); pl.hbs[s].getWorldPosition(tv); const k = mz * 0.3;
+      G.position.set(tv.x + P.fx * k, Math.max(0.55, tv.y), tv.z + P.fz * k);
+    } else { const side = s ? 0.28 : -0.28; G.position.set(P.x + P.fx * (0.25 + mz * 0.25) + P.fz * side, 1.1, P.z + P.fz * (0.25 + mz * 0.25) - P.fx * side); }
+    G.rotation.y = Math.atan2(P.fx, P.fz);
   }
   ringP.position.set(P.x, 0.06, P.z); ringP.visible = !P.dead; ringP.material.color.setHex(P.bShield > 0 ? 0x7dffb0 : 0x55ddff); ringP.scale.setScalar(P.bShield > 0 ? 1.1 : 0.75);
   if (aimLine) { const w = WEAPONS[save.eq], len = Math.min(w.spd * w.life + 1, 13); aimLine.visible = state === 'play' && !P.dead; aimLine.position.set(P.x, 0.07, P.z); aimLine.rotation.y = Math.atan2(P.fx, P.fz); aimLine.scale.set(1, 1, len); aimLine.material.color.setHex(w.col); aimLine.material.opacity = (inp.aim || inp.fire) ? 0.38 : 0.2; }
@@ -737,6 +767,7 @@ async function loadAll() {
     done++; $('lfill').style.width = (done / (keys.length + 3) * 100) + '%'; if (done % 4 === 0) await new Promise(r => setTimeout(r, 0));
   }
   for (const g of ['kk_gen', 'kk_move']) if (M[g]) for (const a of M[g].animations) CL[a.name] = a;
+  await Promise.all(Object.keys(window.LASERS || {}).map(id => new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + LASERS[id][0], t => { t.encoding = T.sRGBEncoding; LZ_TEX[id] = { t, a: LASERS[id][1] }; res(); }, undefined, () => res()); } catch (e) { res(); } })));
   await Promise.all(SKINS.map((s, i) => new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + ASSETS['skin_' + s.k], t => { t.flipY = false; t.encoding = T.sRGBEncoding; SKIN_TEX[i] = t; res(); }, undefined, () => res()); } catch (e) { res(); } })));
   try {
     const obj = new T.OBJLoader().parse(atob(ASSETS.spider_obj));

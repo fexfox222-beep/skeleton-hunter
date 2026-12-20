@@ -16,7 +16,7 @@ const fs = require('fs'), path = require('path');
   await pg.evaluate(() => document.getElementById('bShop').click()); await pg.waitForTimeout(400);
   await pg.screenshot({ path: path.join(outDir, '2-shop.png') });
   await pg.evaluate(() => document.getElementById('shopBack').click());
-  await pg.evaluate(() => { const g = window.__game; g.save.coins = 99999; });
+  await pg.evaluate(() => { const g = window.__game; g.save.coins = 99999; g.save.owned = [0,1,2,3,4,5,6]; g.save.eq = 5; g.save.eq2 = 1; });
   await pg.evaluate(() => document.getElementById('bPlay').click()); await pg.waitForTimeout(800);
   await pg.screenshot({ path: path.join(outDir, '3-play-start.png') });
   for (const lv of [1, 3]) {
