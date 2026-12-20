@@ -136,6 +136,8 @@ h2{margin:0 0 10px;font-size:24px}
    <div class="coins">💰 <span id="mCoins">0</span> &nbsp; | &nbsp; أعلى نتيجة: <span id="mBest">0</span></div>
    <div class="lvlsel"><button class="btn sm d" id="lvPrev">▶</button><div class="n" id="lvName">المرحلة 1</div><button class="btn sm d" id="lvNext">◀</button></div>
    <button class="btn g" id="bPlay">ابدأ اللعب</button>
+   <button class="btn" id="bEndless" style="background:linear-gradient(180deg,#b04bff,#7a22cc);box-shadow:0 4px 0 #4b1480">وضع البقاء ♾</button>
+   <button class="btn" id="bQuest" style="background:linear-gradient(180deg,#ffcf3d,#d89a0b);box-shadow:0 4px 0 #8a6205">المهام والصناديق 🎁</button>
    <button class="btn o" id="bShop">المتجر</button>
    <button class="btn" id="bEquip">تجهيز المحارب</button>
    <button class="btn d" id="bReset">مسح التقدم</button>
@@ -143,6 +145,8 @@ h2{margin:0 0 10px;font-size:24px}
    <div class="sub" style="margin-top:6px;font-size:12px">الموبايل: جويستيك الشمال للحركة، جويستيك اليمين للتصويب والضرب. الكيبورد: WASD والماوس</div>
   </div>
  </div>
+
+ <div class="scr hidden" id="quest"><div class="panel"><div style="display:flex;align-items:center;gap:10px"><button class="btn d" id="qBack" style="width:auto;padding:10px 16px;margin:0">رجوع ➜</button><h2 style="margin:0;flex:1">المهام والصناديق</h2></div><div id="qList" style="overflow-y:auto;-webkit-overflow-scrolling:touch;max-height:72vh;margin-top:8px"></div></div></div>
 
  <div class="scr hidden" id="shop">
   <div class="panel" id="shopPanel">
