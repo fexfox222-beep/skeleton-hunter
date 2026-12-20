@@ -105,12 +105,19 @@ function doSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); 
 const upLv = k => save.up[k] || 0;
 
 /* ------------------------------------------------------------------ الصوت */
-let AC = null;
+let AC = null; const SB = {}, SMAP = { buy: ['purchase_05', 0.7], win: ['levelup_01', 0.7], coin: ['coin_01', 0.45, 1], click: ['click_01', 0.6], equip: ['equip_03', 0.7], boss: ['alert_01', 0.5, 1], kill: ['pop_08', 0.35, 1], open: ['open_08', 0.5], deny: ['deny_07', 0.6] };
+function loadSnd() {
+  if (!window.SFXS || loadSnd.done || !AC) return; loadSnd.done = true;
+  for (const k in window.SFXS) { try { const b = atob(window.SFXS[k].split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const p = AC.decodeAudioData(u.buffer, d => { SB[k] = d; }, () => {}); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+}
 function sfx(t) {
   if (save.mute) return;
   try {
     if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
     if (AC.state === 'suspended') AC.resume();
+    loadSnd();
+    const sm = SMAP[t];
+    if (sm && SB[sm[0]]) { const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = SB[sm[0]]; src.playbackRate.value = 0.94 + Math.random() * 0.14; g.gain.value = sm[1]; src.connect(g); g.connect(AC.destination); src.start(); if (!sm[2]) return; }
     const P = { shoot: [620, 200, .08, 'square', .03], coin: [900, 1500, .1, 'sine', .05], hurt: [220, 60, .25, 'sawtooth', .1], kill: [320, 70, .22, 'triangle', .08], dash: [300, 700, .15, 'sine', .06], boss: [100, 45, .6, 'sawtooth', .12], win: [500, 1100, .6, 'triangle', .1], buy: [700, 1500, .2, 'sine', .09], hit: [260, 140, .05, 'square', .025], nova: [160, 40, .5, 'sawtooth', .12] }[t];
     if (!P) return;
     const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime;
@@ -281,7 +288,7 @@ function clearLevel() {
   if (boss) { scene.remove(boss.g); if (boss.ring) scene.remove(boss.ring); }
   for (const b of bullets.concat(ebullets)) scene.remove(b.m);
   for (const p of pickups) scene.remove(p.m); for (const r of rings) scene.remove(r.m);
-  enemies = []; boss = null; bullets = []; ebullets = []; pickups = []; rings = []; target = null;
+  enemies = []; boss = null; bullets = []; ebullets = []; pickups = []; rings = []; target = null; try { vfxClear(); } catch (e) {}
   if (weather) { scene.remove(weather); weather = null; }
 }
 function buildLevel(n) {
@@ -376,6 +383,24 @@ function ftext(x, y, z, str, col, crit) {
 let toastT = 0, bannerT = 0;
 function toast(s, ms) { const t = $('toast'); t.textContent = s; t.style.opacity = 1; toastT = (ms || 1800) / 1000; }
 function banner(s, ms) { const t = $('banner'); t.textContent = s; t.style.opacity = 1; bannerT = (ms || 2200) / 1000; }
+
+/* ---- VFX sprites (sheets) ---- */
+const VFXF = {}, VFXP = []; let VFXR = false;
+(function () {
+  if (!window.VFXS) return; let left = Object.keys(window.VFXS).length;
+  for (const k in window.VFXS) { const im = new Image(); im.onload = () => { const fr = []; for (let i = 0; i < 8; i++) { const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(im, i * 256, 0, 256, 256, 0, 0, 256, 256); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; fr.push(t); } VFXF[k] = fr; if (--left === 0) VFXR = true; }; im.src = window.VFXS[k]; }
+})();
+function vfx(k, x, y, z, size, col, fps) {
+  if (!VFXR || !VFXF[k]) return;
+  let s = VFXP.find(o => !o.on);
+  if (!s) { if (VFXP.length >= 28) return; const m = new T.SpriteMaterial({ transparent: true, depthWrite: false, fog: false }); const sp = new T.Sprite(m); sp.visible = false; scene.add(sp); s = { sp, m, on: false }; VFXP.push(s); }
+  s.on = true; s.k = k; s.t = 0; s.fps = fps || 16; s.size = size; s.m.color.setHex(col === undefined ? 0xffffff : col); s.m.blending = k === 'ice' ? T.NormalBlending : T.AdditiveBlending; s.m.map = VFXF[k][0]; s.m.opacity = 1; s.m.needsUpdate = true;
+  s.sp.position.set(x, y, z); s.sp.scale.set(size, size, 1); s.sp.visible = true;
+}
+function updVfx(dt) {
+  for (const s of VFXP) { if (!s.on) continue; s.t += dt; const f = Math.floor(s.t * s.fps); if (f >= 8) { s.on = false; s.sp.visible = false; continue; } s.m.map = VFXF[s.k][f]; s.m.opacity = f >= 6 ? 0.55 : 1; }
+}
+function vfxClear() { for (const s of VFXP) { s.on = false; s.sp.visible = false; } }
 function addRing(x, z, r0, r1, dur, col) { const m = mkRing(col, 0.8); m.position.set(x, 0.08, z); m.scale.setScalar(r0); scene.add(m); rings.push({ m, r0, r1, dur, t: 0 }); }
 
 /* ------------------------------------------------------------------ القتال */
@@ -409,11 +434,11 @@ function hurtPlayer(d, sx, sz) {
   d = Math.max(1, Math.round(d * (1 - armRed())));
   P.hp -= d; P.hurtT = 0.3; P.inv = 0.9; shake = 0.35; flash = 1; sfx('hurt');
   const dx = P.x - sx, dz = P.z - sz, l = Math.hypot(dx, dz) || 1; P.kx = dx / l * 7; P.kz = dz / l * 7;
-  ftext(P.x, 2.2, P.z, '-' + d, '#ff5470'); sparkZ(P.x, P.z, 1, 0xff3355, 8, 7);
+  ftext(P.x, 2.2, P.z, '-' + d, '#ff5470'); sparkZ(P.x, P.z, 1, 0xff3355, 8, 7); vfx('hit', P.x, 1.2, P.z, 2.0, 0xff4466, 22);
   if (P.hp <= 0) { P.hp = 0; die(); }
 }
 function die() {
-  P.dead = true; if (!pl.ual) playAnim(pl, 'death', true); sfx('hurt');
+  P.dead = true; if (!pl.ual) playAnim(pl, 'death', true); sfx('hurt'); vfx('bolt', P.x, 3.0, P.z, 8, 0xffffff, 12); vfx('fire', P.x, 1.6, P.z, 5.5, 0xff5470, 10); vfx('hit', P.x, 1.2, P.z, 3.5, 0xffffff, 14); shake = 0.6;
   setTimeout(() => { if (state === 'play' && P.dead) { state = 'dead'; endRunSave(); $('overTxt').textContent = 'النقاط: ' + Math.floor(run.score) + '  |  فلوس المرحلة: ' + run.coins + '  |  قتلى: ' + run.kills; show('over'); hideHud(); } }, 1500);
 }
 function hideHud() { for (const i of ['hud', 'touch', 'wbar', 'bossbar', 'mini', 'xpbar']) $(i).classList.add('hidden'); }
@@ -425,11 +450,11 @@ function addScore(p) { const mult = 1 + Math.min(3, Math.floor(P.combo / 3) * 0.
 function hitEnemy(e, dmg, dx, dz, crit) {
   if (e.dead) return;
   e.hp -= dmg; e.hitT = 0.12; { const hk = e.acts.Hit ? 'Hit' : (e.acts.Hit_A ? (Math.random() < 0.5 ? 'Hit_A' : 'Hit_B') : null); if (hk && e.acts[hk] && !e.dead && e.lockT <= 0 && e.hp > 0 && (crit || Math.random() < 0.18)) { playAnim(e, hk, true); e.lockT = 0.4; } } const l = Math.hypot(dx, dz) || 1; e.kx += dx / l * 3; e.kz += dz / l * 3;
-  ftext(e.x, 2.3, e.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(e.x, e.z, 1.1, crit ? 0xffe14d : 0xffffff, crit ? 8 : 4, 5); sfx('hit');
+  ftext(e.x, 2.3, e.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(e.x, e.z, 1.1, crit ? 0xffe14d : 0xffffff, crit ? 8 : 4, 5); if (crit) vfx('hit', e.x, 1.3, e.z, 1.5, 0xffe14d, 24); sfx('hit');
   if (e.hp <= 0) killEnemy(e);
 }
 function killEnemy(e) {
-  e.dead = true; e.deadT = 0; sparkZ(e.x, e.z, 1.0, e.elite ? 0xffd24d : 0xdfe6ff, 16, 8); addRing(e.x, e.z, 0.4, 2.2, 0.4, 0xffffff); P.combo++; P.comboT = 3; run.kills++; addScore(e.def.pts);
+  e.dead = true; e.deadT = 0; vfx('hit', e.x, 1.0, e.z, e.elite ? 3.6 : 2.4, e.elite ? 0xffd24d : 0xffffff); if (e.elite || e.type === 'horror') vfx('bolt', e.x, 1.8, e.z, 3.2, 0x9fd0ff, 20); sparkZ(e.x, e.z, 1.0, e.elite ? 0xffd24d : 0xdfe6ff, 16, 8); addRing(e.x, e.z, 0.4, 2.2, 0.4, 0xffffff); P.combo++; P.comboT = 3; run.kills++; addScore(e.def.pts);
   const c = (e.def.coin + Math.floor(LV.n / 2)) * (e.elite ? 3 : 1), nc = Math.min(6, Math.ceil(c / 3)); dropCoins(e.x, e.z, nc, Math.max(1, Math.round(c / nc)));
   gainXp(e.def.pts * (e.elite ? 3 : 1)); if (pkv('vamp')) P.hp = Math.min(P.maxhp, P.hp + 2 * pkv('vamp'));
   if (Math.random() < (e.elite ? 0.55 : 0.045)) dropPowerup(e.x, e.z);
@@ -441,17 +466,17 @@ function killEnemy(e) {
 }
 function hitBoss(dmg, crit) {
   if (!boss || boss.dead) return;
-  boss.hp -= dmg; boss.hitT = 0.1; ftext(boss.x, 3.2, boss.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(boss.x, boss.z, 1.2, 0xb06bff, 4, 5); sfx('hit');
+  boss.hp -= dmg; boss.hitT = 0.1; ftext(boss.x, 3.2, boss.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(boss.x, boss.z, 1.2, 0xb06bff, 4, 5); if (Math.random() < 0.5) vfx('hit', boss.x + (Math.random() - 0.5) * 2, 1.6, boss.z + (Math.random() - 0.5) * 2, 2.2, 0xcfa0ff, 24); sfx('hit');
   if (boss.hp <= 0) {
     boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('crystal', 6, boss.x - 1, boss.z); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
-    banner('هزمت الزعيم!', 2600); sfx('boss'); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
+    banner('هزمت الزعيم!', 2600); sfx('boss'); vfx('fire', boss.x, 2.2, boss.z, 11, 0xffffff, 8); vfx('bolt', boss.x, 4, boss.z, 12, 0xb06bff, 10); vfx('hit', boss.x + 1.5, 1.6, boss.z, 5, 0xffd24d, 12); vfx('fire', boss.x - 2, 1.6, boss.z + 1, 6, 0xb06bff, 9); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
     if (boss.ring) { scene.remove(boss.ring); boss.ring = null; }
   }
 }
 function useNova() {
   if (P.novaCd > 0 || P.dead) return;
   const lv = upLv('nova'), r = 5.5 * (1 + 0.25 * lv), dmg = (70 + curStats().dmg * 4) * (1 + 0.25 * lv);
-  P.novaCd = 8 * Math.pow(0.8, pkv('nova')); sfx('nova'); shake = 0.45; addRing(P.x, P.z, 0.5, r, 0.45, 0xc66bff);
+  P.novaCd = 8 * Math.pow(0.8, pkv('nova')); sfx('nova'); shake = 0.45; addRing(P.x, P.z, 0.5, r, 0.45, 0xc66bff); vfx('fire', P.x, r * 0.35, P.z, r * 2.2, 0xc66bff, 14); vfx('ice', P.x, 1.0, P.z, r * 1.3, 0x9fd8ff, 12);
   for (const e of enemies) if (!e.dead && Math.hypot(e.x - P.x, e.z - P.z) < r + e.r) hitEnemy(e, dmg, e.x - P.x, e.z - P.z);
   if (boss && !boss.dead && Math.hypot(boss.x - P.x, boss.z - P.z) < r + boss.r) hitBoss(dmg * 0.6);
   for (const b of ebullets) { if (Math.hypot(b.x - P.x, b.z - P.z) < r) b.life = 0; }
@@ -460,14 +485,14 @@ function useNova() {
 function useDash() {
   if (P.dashCd > 0 || P.dead) return;
   let dx = inp.mx + inp.kx, dz = inp.mz + inp.kz; const l = Math.hypot(dx, dz); if (l < 0.1) { dx = P.fx; dz = P.fz; } else { dx /= l; dz /= l; }
-  P.dashT = 0.2; P.dvx = dx * 17; P.dvz = dz * 17; P.dashCd = 1.6 * Math.pow(0.75, pkv('dash')); P.inv = Math.max(P.inv, 0.35); sfx('dash'); sparkZ(P.x, P.z, 0.5, 0x88ddff, 10, 6);
+  P.dashT = 0.2; P.dvx = dx * 17; P.dvz = dz * 17; P.dashCd = 1.6 * Math.pow(0.75, pkv('dash')); P.inv = Math.max(P.inv, 0.35); sfx('dash'); vfx('slash', P.x, 1.0, P.z, 3.2, 0x88ddff, 22); sparkZ(P.x, P.z, 0.5, 0x88ddff, 10, 6);
 }
 
 /* ------------------------------------------------------------------ تحديث */
 const xpNeed = () => Math.round(70 * Math.pow(1.3, run.lvl - 1));
 function gainXp(v) { v *= 0.4;
   run.xp += v;
-  while (run.xp >= xpNeed()) { run.xp -= xpNeed(); run.lvl++; run.pend++; sfx('win'); addRing(P.x, P.z, 0.5, 4, 0.5, 0x7dffb0); ftext(P.x, 3.1, P.z, 'ترقية!', '#7dffb0'); }
+  while (run.xp >= xpNeed()) { run.xp -= xpNeed(); run.lvl++; run.pend++; sfx('win'); vfx('heal', P.x, 1.7, P.z, 5, 0xffffff, 12); addRing(P.x, P.z, 0.5, 4, 0.5, 0x7dffb0); ftext(P.x, 3.1, P.z, 'ترقية!', '#7dffb0'); }
 }
 const LOOT = { bone: { name: 'عظمة', price: 6, css: '#e8e8e8' }, crystal: { name: 'كريستال', price: 45, css: '#7dd3ff' }, gem: { name: 'جوهرة', price: 160, css: '#ff7bd5' }, trophy: { name: 'غنيمة زعيم', price: 450, css: '#ffd24d' } };
 function gainLoot(k, n, x, z) { save.loot[k] = (save.loot[k] || 0) + n; ftext(x, 2.4, z, '+' + n + ' ' + LOOT[k].name, LOOT[k].css); doSave(); }
@@ -526,8 +551,8 @@ function updatePlayer(dt) {
     p.m.position.set(p.x, p.y + Math.sin(tAll * 4 + i) * 0.05, p.z); p.m.rotation.y = tAll * 3;
     if (p.t > 0.35 && d < 0.9) {
       if (p.kind === 'coin') { save.coins += p.v; run.coins += p.v; run.score += 2; sfx('coin'); ftext(P.x, 2.4, P.z, '+' + p.v, '#ffd24d'); }
-      else if (p.kind === 'pu') { const u = PU[p.sub]; if (p.sub === 'rage') P.bRage = u.t; if (p.sub === 'shield') P.bShield = u.t; if (p.sub === 'dmg') P.bDmg = u.t; ftext(P.x, 2.8, P.z, u.name, '#fff'); sfx('buy'); }
-      else { const add = Math.round(P.maxhp * 0.25); P.hp = Math.min(P.maxhp, P.hp + add); ftext(P.x, 2.4, P.z, '+' + add + ' صحة', '#7dffb0'); sfx('buy'); }
+      else if (p.kind === 'pu') { const u = PU[p.sub]; if (p.sub === 'rage') P.bRage = u.t; if (p.sub === 'shield') P.bShield = u.t; if (p.sub === 'dmg') P.bDmg = u.t; ftext(P.x, 2.8, P.z, u.name, '#fff'); sfx('buy'); vfx('heal', P.x, 1.5, P.z, 3.6, 0xffe08a, 14); }
+      else { const add = Math.round(P.maxhp * 0.25); P.hp = Math.min(P.maxhp, P.hp + add); ftext(P.x, 2.4, P.z, '+' + add + ' صحة', '#7dffb0'); sfx('buy'); vfx('heal', P.x, 1.5, P.z, 4, 0xffffff, 14); }
       scene.remove(p.m); pickups.splice(i, 1);
     }
   }
@@ -555,7 +580,7 @@ function updateEnemy(e, dt) {
   if (e.lockT <= 0) playAnim(e, Math.hypot(e.vx, e.vz) > 0.5 ? e.def.move : (e.def.ranged ? 'Idle_B' : 'Idle_A'));
   if (e.def.bomber) {
     if (e.fuse <= 0 && dist < 2.6 && !P.dead) e.fuse = 0.7;
-    if (e.fuse > 0) { e.fuse -= dt; if (e.fuse <= 0) { addRing(e.x, e.z, 0.5, 3.3, 0.3, 0xff7a2a); sparkZ(e.x, e.z, 0.8, 0xff9a3d, 20, 10); shake = Math.max(shake, 0.3); sfx('nova'); if (!P.dead && Math.hypot(P.x - e.x, P.z - e.z) < 3.3 + PR) hurtPlayer(e.dmg, e.x, e.z); e.hp = 0; killEnemy(e); return; } }
+    if (e.fuse > 0) { e.fuse -= dt; if (e.fuse <= 0) { addRing(e.x, e.z, 0.5, 3.3, 0.3, 0xff7a2a); vfx('fire', e.x, 1.6, e.z, 6.5, 0xffffff, 16); sparkZ(e.x, e.z, 0.8, 0xff9a3d, 20, 10); shake = Math.max(shake, 0.3); sfx('nova'); if (!P.dead && Math.hypot(P.x - e.x, P.z - e.z) < 3.3 + PR) hurtPlayer(e.dmg, e.x, e.z); e.hp = 0; killEnemy(e); return; } }
   } else if (!P.dead && e.atkCd <= 0 && dist < e.r + PR + 0.25) { e.atkCd = 0.9; hurtPlayer(e.dmg, e.x, e.z); if (e.def.ual && e.acts.Throw) { playAnim(e, 'Throw', true); e.lockT = 0.45; } }
 }
 function updateBoss(dt) {
@@ -569,7 +594,7 @@ function updateBoss(dt) {
   b.x = clamp(b.x + b.vx * dt, -LV.half + 2, LV.half - 2); b.z = clamp(b.z + b.vz * dt, -LV.half + 2, LV.half - 2);
   if (b.slam > 0) {
     b.slam -= dt; if (b.ring) b.ring.material.opacity = 0.4 + 0.4 * Math.sin(tAll * 30);
-    if (b.slam <= 0) { addRing(b.slamX, b.slamZ, 0.5, 4.2, 0.35, 0xff8a3d); shake = 0.5; sfx('boss'); if (Math.hypot(P.x - b.slamX, P.z - b.slamZ) < 4.2 + PR) hurtPlayer(Math.round(b.dmg * 1.1), b.slamX, b.slamZ); sparkZ(b.slamX, b.slamZ, 0.5, 0xcccccc, 14, 8); if (b.ring) { scene.remove(b.ring); b.ring = null; } }
+    if (b.slam <= 0) { addRing(b.slamX, b.slamZ, 0.5, 4.2, 0.35, 0xff8a3d); vfx('fire', b.slamX, 1.8, b.slamZ, 8, 0xffffff, 14); shake = 0.5; sfx('boss'); if (Math.hypot(P.x - b.slamX, P.z - b.slamZ) < 4.2 + PR) hurtPlayer(Math.round(b.dmg * 1.1), b.slamX, b.slamZ); sparkZ(b.slamX, b.slamZ, 0.5, 0xcccccc, 14, 8); if (b.ring) { scene.remove(b.ring); b.ring = null; } }
   } else if (b.slamCd <= 0 && !P.dead) {
     b.slam = 0.85; b.slamCd = Math.max(2.6, 5 - LV.n * 0.12); b.slamX = P.x; b.slamZ = P.z; b.ring = mkRing(0xff3d3d, 0.7); b.ring.scale.setScalar(4.2); b.ring.position.set(P.x, 0.09, P.z); scene.add(b.ring);
   }
@@ -670,7 +695,7 @@ function renderShop() {
       const c = document.createElement('div'); c.className = 'card'; c.innerHTML = (thumbs[i] ? '<img src="' + thumbs[i] + '">' : '') + '<div class="t"><b>' + w.name + (wlv(i) ? ' +' + wlv(i) : '') + '</b><div>' + desc + '</div></div>';
       [['يمين', 'eq'], ['شمال', 'eq2']].forEach(([lb, key]) => {
         const b = document.createElement('button'); b.className = 'btn ' + (save[key] === i ? 'o' : 'g'); b.style.minWidth = '64px'; b.textContent = save[key] === i ? lb + ' ✓' : lb;
-        b.addEventListener('click', () => { save[key] = i; doSave(); equipGun(); renderShop(); }); c.appendChild(b);
+        b.addEventListener('click', () => { save[key] = i; doSave(); equipGun(); sfx('equip'); renderShop(); }); c.appendChild(b);
       });
       L.appendChild(c); return;
     }
@@ -808,6 +833,7 @@ function step(dt) {
     if (LV.boss && !boss && run.spawned >= LV.total * 0.6) spawnBoss();
     for (const e of enemies) updateEnemy(e, dt); enemies = enemies.filter(e => !e.gone);
     updateBoss(dt); updateBullets(dt); updateHUD(false);
+    updVfx(dt);
     for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = Math.min(1, r.t / r.dur); r.m.scale.setScalar(lerp(r.r0, r.r1, k)); r.m.material.opacity = 0.8 * (1 - k); if (k >= 1) { scene.remove(r.m); rings.splice(i, 1); } }
     if (!P.dead && run.spawned >= LV.total && enemies.every(e => e.dead) && (!LV.boss || (boss && boss.dead))) winLevel();
     if (run.pend > 0 && state === 'play' && !P.dead) openPerk();
@@ -953,4 +979,5 @@ init();
   }
   drag($('shopList')); for (const s of document.querySelectorAll('.scr')) if (s.id !== 'shop') drag(s);
 })();
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) sfx('click'); }, true);
 })();
