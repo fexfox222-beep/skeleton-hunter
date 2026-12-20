@@ -279,10 +279,11 @@ function makeBar() { const g = new T.Group(); const bg = new T.Mesh(planeGeo, ne
 function spawnEnemy(menuMode, force) {
   const n = LV.n, half = LV.half; let x, z, tries = 0;
   do { const a = Math.random() * PI * 2, d = menuMode ? 5 + Math.random() * 8 : 15 + Math.random() * 9; x = clamp(P.x + Math.cos(a) * d, -half + 1.5, half - 1.5); z = clamp(P.z + Math.sin(a) * d, -half + 1.5, half - 1.5); tries++; } while (tries < 20 && (Math.hypot(x - P.x, z - P.z) < (menuMode ? 4 : 12) || LV.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)));
-  let type = force || LV.types[Math.floor(Math.random() * LV.types.length)]; if (ETYPES[type].fbx && !FBXM[ETYPES[type].fbx]) type = 'warrior'; const def = ETYPES[type], elite = !def.bomber && n >= 3 && Math.random() < Math.min(0.22, 0.06 + 0.02 * n), eK = elite ? 1.3 : 1;
+  let type = force || LV.types[Math.floor(Math.random() * LV.types.length)]; if (ETYPES[type].fbx && (ETYPES[type].fbx === 'horror' ? !HLIST.length : !FBXM[ETYPES[type].fbx])) type = 'warrior'; const def = ETYPES[type], elite = !def.bomber && n >= 3 && Math.random() < Math.min(0.22, 0.06 + 0.02 * n), eK = elite ? 1.3 : 1;
   const hpf = 1 + 0.2 * (n - 1), spf = Math.min(1.55, 1 + 0.04 * (n - 1)), dmf = 1 + 0.12 * (n - 1);
   const e = { type, def, elite, sc: def.sc * eK, fuse: 0, flash: -1, mats: [], x, z, vx: 0, vz: 0, kx: 0, kz: 0, r: def.r * eK, hp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), maxhp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), spd: def.spd * spf * (0.9 + Math.random() * 0.2), dmg: Math.round(def.dmg * dmf * (elite ? 1.3 : 1)), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, shootCd: 1 + Math.random() * 2, acts: {}, cur: '', lockT: 0, rise: menuMode ? 0 : 0.9, g: new T.Group(), bar: makeBar(), mixer: null, strafe: Math.random() < 0.5 ? 1 : -1 };
-  const base = M['sk_' + def.model], fb = def.fbx && FBXM[def.fbx];
+  const hk = def.fbx === 'horror' ? HLIST[Math.floor(Math.random() * HLIST.length)] : null; e.fbxKey = hk;
+  const base = M['sk_' + def.model], fb = def.fbx && FBXM[hk || def.fbx];
   if (fb) {
     const model = T.SkeletonUtils.clone(fb); model.scale.setScalar(def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); for (const m of (Array.isArray(o.material) ? o.material : [o.material])) e.mats.push(m); } });
     e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model);
@@ -804,7 +805,8 @@ function makeThumbs() {
   } catch (e) { showErr('thumbs: ' + e.message); }
 }
 
-const FBXM = {};
+const FBXM = {}, HLIST = [];
+const HCHAR = { Jason: [0xb4b49a, 2.1], Ghostface: [0x2a2a2e, 2.1], Werewolf: [0x6b4a2f, 2.4], Freddy: [0x8a3b2e, 2.1], Leatherface: [0xb08a6a, 2.3], Alien: [0x2f3f33, 2.5], Predator: [0x6f7a3a, 2.6], Dracula: [0x3a1f3f, 2.2], Frankenstein: [0x5f8a5a, 2.5], TheMummy: [0xcdbf93, 2.1], It: [0xc23a3a, 2.1], Hellraiser: [0x35353a, 2.2], PyramidHead: [0x7a2a2a, 2.6], MicahelMeyers: [0xd8d8d8, 2.1], Chucky: [0xc07a3a, 1.2] };
 function normFBX(obj, h) {
   obj.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(obj), sz = bb.getSize(new T.Vector3()), c = bb.getCenter(new T.Vector3()), s = h / (sz.y > 0.0001 ? sz.y : 1);
   obj.scale.multiplyScalar(s); obj.position.set(-c.x * s, -bb.min.y * s, -c.z * s); const w = new T.Group(); w.add(obj); return w;
@@ -816,10 +818,18 @@ async function loadFBX() {
   for (const k of ['garg', 'horror']) {
     try {
       const obj = new T.FBXLoader(mgr).parse(b64buf(ENEMIES[k + '_fbx']), '');
-      obj.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const arr = Array.isArray(o.material) ? o.material : [o.material]; const nm = arr.map(m0 => { const m = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05, skinning: !!o.isSkinnedMesh }); if (k === 'garg') { m.map = (m0.map && m0.map.image && m0.map.image.width) ? m0.map : gtex; if (m.map) m.map.encoding = T.sRGBEncoding; } else { m.color.setHex(0x7fa86a); m.roughness = 0.9; } return m; }); o.material = Array.isArray(o.material) ? nm : nm[0]; });
-      const info = { anims: (obj.animations || []).map(a => a.name + ':' + a.duration.toFixed(2)), bones: [], meshes: [] };
-      obj.traverse(o => { if (o.isBone) info.bones.push(o.name); if (o.isMesh) { const a = o.geometry.attributes; info.meshes.push((o.isSkinnedMesh ? 'S:' : 'M:') + o.name + ' attrs=' + Object.keys(a).join(',') + ' v=' + (a.position ? a.position.count : 0)); } });
-      FBXM[k] = normFBX(obj, k === 'garg' ? 4.6 : 2.1); info.size = new T.Box3().setFromObject(FBXM[k]).getSize(new T.Vector3()).toArray().map(v => +v.toFixed(2)); FBXM[k].userData.info = info;
+      if (k === 'garg') {
+        obj.traverse(o => { if (!o.isMesh) return; o.frustumCulled = false; const m0 = o.material, m = new T.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05 }); m.map = (m0 && m0.map && m0.map.image && m0.map.image.width) ? m0.map : gtex; if (m.map) m.map.encoding = T.sRGBEncoding; o.material = m; });
+        FBXM.garg = normFBX(obj, 4.6);
+      } else {
+        obj.updateMatrixWorld(true); const meshes = [], groups = {}; obj.traverse(o => { if (o.isMesh) meshes.push(o); });
+        for (const o of meshes) { const nm = o.name.split('_').pop(); (groups[nm] = groups[nm] || []).push(o); }
+        for (const nm of Object.keys(HCHAR)) {
+          if (!groups[nm]) continue; const gr = new T.Group(), c = HCHAR[nm];
+          for (const o of groups[nm]) { o.frustumCulled = false; const col = new T.Color(c[0]); col.offsetHSL(0, 0, (((o.id * 37) % 11) - 5) * 0.012); o.material = new T.MeshStandardMaterial({ color: col, roughness: 0.9, metalness: 0.03 }); gr.attach(o); }
+          FBXM['h_' + nm] = normFBX(gr, c[1]); HLIST.push('h_' + nm);
+        }
+      }
     } catch (e) { showErr('fbx ' + k + ': ' + (e && e.message || e)); }
   }
 }
@@ -848,7 +858,7 @@ async function init() {
   try { await loadAll(); } catch (e) { showErr('init: ' + (e && e.message || e)); }
   $('bMute').textContent = save.mute ? '🔇' : '🔊'; $('loading').classList.add('hidden'); state = 'menu'; openMenu(); requestAnimationFrame(loop);
 }
-window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, get fbxInfo() { return Object.keys(FBXM).map(k => k + ' ' + JSON.stringify(FBXM[k].userData.info)); }, setLevel: n => { curLevelNum = n; } };
+window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, setLevel: n => { curLevelNum = n; } };
 init();
 /* سحب يدوي للقوائم (احتياطي لو الويب فيو منع السكرول) */
 (function () {
