@@ -147,7 +147,7 @@ function genLevel(n) {
   const boss = n % 3 === 0;
   const half = 24 + Math.min(10, n);
   const total = Math.min(320, 40 + 14 * n), aliveCap = Math.min(40, 10 + 2 * n);
-  const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 2) types.push('zombie'); if (n >= 4) types.push('zombie'); if (n >= 8) types.push('zombie'); if (n >= 3) types.push('spider'); if (n >= 6) types.push('spider'); if (n >= 4) types.push('horror'); if (n >= 7) types.push('horror');
+  const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 2) types.push('zombie'); if (n >= 4) types.push('zombie'); if (n >= 8) types.push('zombie'); if (n >= 3) types.push('spider'); if (n >= 6) types.push('spider'); 
   const obst = [], cnt = Math.min(34, 14 + n * 2);
   for (let i = 0, tries = 0; i < cnt && tries < 400; tries++) {
     const x = (R() * 2 - 1) * (half - 3), z = (R() * 2 - 1) * (half - 3), rock = R() < 0.3, r = rock ? 0.75 : 0.9;
@@ -245,8 +245,8 @@ function buildPlayer() {
   pl.ual = false; pl.ua = null; pl.curL = pl.curU = pl.curF = null; pl.prevShoot = 0;
   const base = M.char, useUal = SKINS[save.skin] && SKINS[save.skin].ual && M.ual1 && CL.Jog_Fwd_Loop && CL.Idle_Loop && CL.Pistol_Aim_Neutral && CL.Pistol_Shoot && CL.Death01;
   if (useUal) {
-    const model = T.SkeletonUtils.clone(M.ual1.scene); model.scale.setScalar(0.95); const col = new T.Color(SKINS[save.skin].c).multiply(new T.Color(ARMORS[save.armEq].tint));
-    pl.mats = []; model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); o.material.map = null; o.material.color.copy(col); o.material.roughness = 0.55; pl.mats.push(o.material); } });
+    const model = T.SkeletonUtils.clone(M.ual1.scene); model.scale.setScalar(1.3); const col = new T.Color(SKINS[save.skin].c).multiply(new T.Color(ARMORS[save.armEq].tint)).multiplyScalar(0.8);
+    pl.mats = []; model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); o.material.map = null; o.material.color.copy(col); o.material.roughness = 0.55; o.material.emissive = col.clone().multiplyScalar(0.22); o.material.userData.emi = o.material.emissive.clone(); pl.mats.push(o.material); } });
     pl.model = new T.Group(); pl.model.rotation.order = 'YXZ'; pl.model.add(model); pl.root.add(pl.model); pl.mixer = new T.AnimationMixer(model);
     const sp = (c, up) => new T.AnimationClip(c.name + (up ? '_U' : '_L'), c.duration, c.tracks.filter(t => UP_RE.test(t.name) === up));
     const A = (clip, once, ts) => { if (!clip) return null; const a = pl.mixer.clipAction(clip); if (once) { a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; } if (ts) a.timeScale = ts; return a; };
@@ -925,8 +925,8 @@ function step(dt) {
     if (state === 'play' && !P.wokeFx) { P.wokeFx = true; addRing(P.x, P.z, 0.5, 2.6, 0.7, 0x9ad7ff); sparkZ(P.x, P.z, 0.3, 0xb59a7a, 18, 7); }
     if (!P.dead && !pl.ual) { if (wk > 0) { tx = -1.3 * wk * wk; ty = -0.9 * wk; } else if (P.hurtT > 0) tx = -0.45 * (P.hurtT / 0.3); else if (P.dashT > 0) tx = 0.6; }
     pl.model.rotation.x = tx; pl.model.position.y = ty;
-    if (pl.helm) { if (!pl.hhead && pl.model.children[0]) pl.hhead = pl.model.children[0].getObjectByName('Head') || -1; if (pl.ual) pl.helm.scale.setScalar(0.62); if (pl.hhead && pl.hhead !== -1) { pl.model.updateMatrixWorld(true); pl.hhead.getWorldPosition(tv); pl.helm.position.set(tv.x, tv.y + (pl.ual ? 0.13 : 0.34), tv.z); pl.helm.rotation.y = Math.atan2(P.fx, P.fz); pl.helm.visible = !P.dead; } else pl.helm.visible = false; }
-    const hk = P.hurtT > 0 ? 1 : 0; if (pl.mats && pl.hk !== hk) { pl.hk = hk; for (const m of pl.mats) if (m.emissive) m.emissive.setRGB(hk ? 0.8 : 0, hk ? 0.08 : 0, hk ? 0.08 : 0); } }
+    if (pl.helm) { if (!pl.hhead && pl.model.children[0]) pl.hhead = pl.model.children[0].getObjectByName('Head') || -1; if (pl.ual) pl.helm.scale.setScalar(0.85); if (pl.hhead && pl.hhead !== -1) { pl.model.updateMatrixWorld(true); pl.hhead.getWorldPosition(tv); pl.helm.position.set(tv.x, tv.y + (pl.ual ? 0.18 : 0.34), tv.z); pl.helm.rotation.y = Math.atan2(P.fx, P.fz); pl.helm.visible = !P.dead; } else pl.helm.visible = false; }
+    const hk = P.hurtT > 0 ? 1 : 0; if (pl.mats && pl.hk !== hk) { pl.hk = hk; for (const m of pl.mats) if (m.emissive) { if (hk) m.emissive.setRGB(0.8, 0.08, 0.08); else if (m.userData && m.userData.emi) m.emissive.copy(m.userData.emi); else m.emissive.setRGB(0, 0, 0); } } }
   pl.root.visible = !(state === 'play' && P.inv > 0 && Math.floor(tAll * 14) % 2 === 0 && !P.dead);
   if (pl.guns) for (let s = 0; s < 2; s++) {
     const G = pl.guns[s]; G.visible = !P.dead && !G.userData.off; if (!G.visible) continue;
