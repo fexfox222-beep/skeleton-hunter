@@ -253,7 +253,7 @@ function buildPlayer() {
       for (let i = 0; i < ps.count; i++) {
         const x = Math.abs(ps.getX(i)), y = ps.getY(i);
         if (x > 0.22 && y > 1.2) tc.copy(x > 0.8 ? cSkin : shirt); else if (y < 0.1) tc.copy(cShoe); else if (y < 0.95) tc.copy(cPants); else if (y < 1.5) tc.copy(shirt); else if (y > 1.74) tc.copy(cHair); else tc.copy(cSkin);
-        ca[i * 3] = tc.r; ca[i * 3 + 1] = tc.g; ca[i * 3 + 2] = tc.b;
+        ca[i * 3] = tc.r * 0.5; ca[i * 3 + 1] = tc.g * 0.5; ca[i * 3 + 2] = tc.b * 0.5;
       }
       g.setAttribute('color', new T.BufferAttribute(ca, 3)); o.material.needsUpdate = true; pl.mats.push(o.material);
     } });
