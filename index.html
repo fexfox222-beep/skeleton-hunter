@@ -103,6 +103,7 @@ h2{margin:0 0 10px;font-size:24px}
 #shopPanel .tabs .btn{margin:6px 0;padding:8px}
 #shopList{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #shopList,#shopList *{touch-action:pan-y}
+#c{filter:saturate(1.22) contrast(1.05)}
 #vig{position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,20,.38) 100%)}
 #vig.low{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 40%,rgba(200,0,30,.45) 100%);animation:lowp 1s ease-in-out infinite}
 @keyframes lowp{50%{opacity:.55}}
@@ -146,7 +147,7 @@ h2{margin:0 0 10px;font-size:24px}
  <div class="scr hidden" id="shop">
   <div class="panel" id="shopPanel">
    <div id="shopHead"><button class="btn d" id="shopBack">رجوع ➜</button><h2 id="shopTitle">المتجر</h2><div class="coins">💰 <span id="sCoins">0</span></div></div>
-   <div class="tabs"><button class="btn act" data-t="w">الأسلحة</button><button class="btn" data-t="a">الدروع</button><button class="btn" data-t="u">التطوير</button><button class="btn" data-t="s">الشكل</button><button class="btn" data-t="b">الحقيبة</button></div>
+   <div class="tabs"><button class="btn act" data-t="w">الأسلحة</button><button class="btn" data-t="a">الدروع</button><button class="btn" data-t="u">التطوير</button><button class="btn" data-t="s">الشكل</button><button class="btn" data-t="f">الورشة</button><button class="btn" data-t="b">الحقيبة</button></div>
    <div id="shopList"></div>
   </div>
  </div>
