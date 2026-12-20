@@ -37,8 +37,11 @@ const UPS = [
   { k: 'nova', name: 'قوة الانفجار',     desc: '+25% ضرر ومدى للانفجار',      max: 6,  base: 200, mul: 1.5 },
 ];
 const SKINS = [
-  { k: 'human-masculine', name: 'البطل' }, { k: 'human-feminine', name: 'البطلة' },
-  { k: 'zombie-masculine', name: 'الزومبي' }, { k: 'shadow-creature', name: 'كائن الظل' },
+  { k: 'human-masculine', name: 'البطل (قديم)' }, { k: 'human-feminine', name: 'البطلة (قديم)' },
+  { k: 'zombie-masculine', name: 'الزومبي (قديم)' }, { k: 'shadow-creature', name: 'كائن الظل (قديم)' },
+  { k: 'm0', name: 'الجندي الأزرق', ual: true, c: 0x4aa3ff }, { k: 'm1', name: 'الجندي الأحمر', ual: true, c: 0xff6a6a },
+  { k: 'm2', name: 'الجندي الأخضر', ual: true, c: 0x7dffb0 }, { k: 'm3', name: 'الجندي البنفسجي', ual: true, c: 0xb07cff },
+  { k: 'm4', name: 'الجندي الذهبي', ual: true, c: 0xffd24d }, { k: 'm5', name: 'جندي الظل', ual: true, c: 0x4a4a5a },
 ];
 const ARMORS = [
   { name: 'بدون درع',     price: 0,    red: 0,    hp: 0,   tint: 0xffffff, desc: 'لا حماية' },
@@ -94,10 +97,10 @@ const BASE_RUN = 6.6, PR = 0.45;
 
 /* ------------------------------------------------------------------ الحفظ */
 const SAVE_KEY = 'skeleton_hunter_ahmed_v2';
-const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 0, mute: false, aa: false, af: false, arm: [0], armEq: 0, eq2: -1, loot: {}, wlv: {}, helm: [0], helmEq: 0, boot: [0], bootEq: 0 });
+const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 4, mute: false, sk2: 1, aa: false, af: false, arm: [0], armEq: 0, eq2: -1, loot: {}, wlv: {}, helm: [0], helmEq: 0, boot: [0], bootEq: 0 });
 let save = DEF_SAVE();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (e) {}
-if (!save.up) save.up = {}; if (save.eq2 === undefined) save.eq2 = -1; if (!save.loot) save.loot = {}; if (!save.wlv) save.wlv = {}; if (!save.helm) save.helm = [0]; if (!save.helmEq) save.helmEq = 0; if (!save.boot) save.boot = [0]; if (!save.bootEq) save.bootEq = 0; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
+if (!save.up) save.up = {}; if (save.eq2 === undefined) save.eq2 = -1; if (!save.sk2) { save.sk2 = 1; save.skin = 4; } if (!save.loot) save.loot = {}; if (!save.wlv) save.wlv = {}; if (!save.helm) save.helm = [0]; if (!save.helmEq) save.helmEq = 0; if (!save.boot) save.boot = [0]; if (!save.bootEq) save.bootEq = 0; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
 function doSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 const upLv = k => save.up[k] || 0;
 
@@ -203,6 +206,21 @@ const pkv = k => P.pk[k] || 0;
 const maxHpNow = () => 100 + 25 * upLv('hp') + ARMORS[save.armEq].hp + HELMS[save.helmEq].hp + 30 * pkv('hp');
 const pl = { root: null, model: null, mixer: null, acts: {}, cur: '', gun: null, muzzle: 1, hand: null };
 const SKIN_TEX = {}; let SPIDER = null;
+const UP_RE = /^(spine_0|clavicle|upperarm|lowerarm|hand_|index_|middle_|pinky_|ring_|thumb_|neck|Head)/;
+function setLayer(slot, name, ts) {
+  if (pl[slot] === name) return; const prev = pl[slot] && pl.ua[pl[slot]], next = name && pl.ua[name]; if (prev) prev.fadeOut(0.12);
+  if (next) { next.reset(); next.enabled = true; next.fadeIn(0.1).play(); } pl[slot] = next ? name : null;
+}
+function ualAnim(moving) {
+  let F = null; if (P.dead) F = 'F_death'; else if (P.dashT > 0 && pl.ua.F_roll) F = 'F_roll'; else if (P.wakeT > 0 && pl.ua.F_lay) F = 'F_lay';
+  setLayer('curF', F);
+  if (F) { setLayer('curL', null); setLayer('curU', null); return; }
+  setLayer('curL', moving ? 'L_run' : 'L_idle');
+  if (moving && pl.ua.L_run) { const sp = Math.hypot(P.vx, P.vz) || 1, dot = (P.vx * P.fx + P.vz * P.fz) / sp; pl.ua.L_run.timeScale = (dot < -0.25 ? -1 : 1) * Math.min(1.5, sp / 5.2 + 0.25); }
+  if (P.shootT > pl.prevShoot + 0.01) pl.curU = null; pl.prevShoot = P.shootT;
+  let U = 'U_idle'; if (P.hurtT > 0 && pl.ua.U_hit) U = 'U_hit'; else if (P.shootT > 0) U = 'U_shoot'; else if (P.shootT > -0.45) U = 'U_aim';
+  setLayer('curU', U);
+}
 let ringP = null, ringT = null;
 
 function playAnim(o, name, once) {
@@ -216,8 +234,17 @@ function playAnim(o, name, once) {
 function buildPlayer() {
   if (pl.root) { scene.remove(pl.root); for (const G of pl.guns || []) scene.remove(G); if (pl.helm) scene.remove(pl.helm); }
   pl.hbs = [null, null]; pl.hhead = null; pl.root = new T.Group(); pl.acts = {}; pl.cur = ''; pl.mixer = null; pl.hand = null;
-  const base = M.char;
-  if (base) {
+  pl.ual = false; pl.ua = null; pl.curL = pl.curU = pl.curF = null; pl.prevShoot = 0;
+  const base = M.char, useUal = SKINS[save.skin] && SKINS[save.skin].ual && M.ual1 && CL.Jog_Fwd_Loop && CL.Idle_Loop && CL.Pistol_Aim_Neutral && CL.Pistol_Shoot && CL.Death01;
+  if (useUal) {
+    const model = T.SkeletonUtils.clone(M.ual1.scene); model.scale.setScalar(0.95); const col = new T.Color(SKINS[save.skin].c).multiply(new T.Color(ARMORS[save.armEq].tint));
+    pl.mats = []; model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); o.material.map = null; o.material.color.copy(col); o.material.roughness = 0.55; pl.mats.push(o.material); } });
+    pl.model = new T.Group(); pl.model.rotation.order = 'YXZ'; pl.model.add(model); pl.root.add(pl.model); pl.mixer = new T.AnimationMixer(model);
+    const sp = (c, up) => new T.AnimationClip(c.name + (up ? '_U' : '_L'), c.duration, c.tracks.filter(t => UP_RE.test(t.name) === up));
+    const A = (clip, once, ts) => { if (!clip) return null; const a = pl.mixer.clipAction(clip); if (once) { a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; } if (ts) a.timeScale = ts; return a; };
+    pl.ua = { L_idle: A(sp(CL.Idle_Loop, false)), L_run: A(sp(CL.Jog_Fwd_Loop, false)), U_idle: A(sp(CL.Pistol_Idle_Loop || CL.Idle_Loop, true)), U_aim: A(sp(CL.Pistol_Aim_Neutral, true)), U_shoot: A(sp(CL.Pistol_Shoot, true), true, 2.2), U_hit: CL.Hit_Chest ? A(sp(CL.Hit_Chest, true), true, 1.4) : null, F_roll: A(CL.Roll, true, 3.2), F_death: A(CL.Death01, true, 1.1), F_lay: A(CL.LayToIdle, true, 1.6) };
+    pl.ual = true;
+  } else if (base) {
     const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(0.58);
     model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = o.material.clone(); if (SKIN_TEX[save.skin]) o.material.map = SKIN_TEX[save.skin]; if (o.material.color) o.material.color.setHex(ARMORS[save.armEq].tint); o.material.needsUpdate = true; } });
     castAll(model); pl.mats = []; model.traverse(o => { if (o.isMesh) pl.mats.push(o.material); }); pl.model = new T.Group(); pl.model.rotation.order = 'YXZ'; pl.model.add(model); pl.root.add(pl.model);
@@ -292,7 +319,7 @@ function buildWeather() {
   weather.frustumCulled = false; weather.userData = { pos, kind, geo }; scene.add(weather);
 }
 function applyLook() { if (P.dead || !LV) return; buildPlayer(); equipGun(); P.maxhp = maxHpNow(); P.hp = Math.min(P.hp, P.maxhp); }
-const ENEMY_ANIMS = ['Idle_A', 'Idle_B', 'Walking_A', 'Walking_B', 'Walking_C', 'Running_A', 'Death_A', 'Throw'];
+const ENEMY_ANIMS = ['Idle_A', 'Idle_B', 'Walking_A', 'Walking_B', 'Walking_C', 'Running_A', 'Death_A', 'Death_B', 'Throw', 'Hit_A', 'Hit_B', 'Spawn_Ground'];
 function makeBar() { const g = new T.Group(); const bg = new T.Mesh(planeGeo, new T.MeshBasicMaterial({ color: 0x151520, depthTest: false, transparent: true })); bg.scale.set(1.3, 0.16, 1); const f = new T.Mesh(planeGeo, new T.MeshBasicMaterial({ color: 0xff4455, depthTest: false, transparent: true })); f.scale.set(1.24, 0.1, 1); f.position.z = 0.01; bg.renderOrder = 20; f.renderOrder = 21; g.add(bg); g.add(f); g.fill = f; g.visible = false; return g; }
 function spawnEnemy(menuMode, force) {
   const n = LV.n, half = LV.half; let x, z, tries = 0;
@@ -308,7 +335,7 @@ function spawnEnemy(menuMode, force) {
     e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model); e.mixer = new T.AnimationMixer(model);
     const act = n => CL[n] ? e.mixer.clipAction(CL[n]) : null, walk = act('Zombie_Walk_Fwd_Loop'), idle = act('Zombie_Idle_Loop'), scr = act('Zombie_Scratch'), hit = act('Hit_Knockback');
     if (walk) walk.timeScale = clamp(e.spd / 2.2, 0.8, 2.2); if (scr) scr.timeScale = 2.2; if (hit) hit.timeScale = 1.8;
-    Object.assign(e.acts, { Walking_A: walk, Walking_B: walk, Walking_C: walk, Running_A: walk, Idle_A: idle, Idle_B: idle, Throw: scr, Hit: hit });
+    Object.assign(e.acts, { Walking_A: walk, Walking_B: walk, Walking_C: walk, Running_A: walk, Idle_A: idle, Idle_B: idle, Throw: scr, Hit: hit, Spawn_Ground: act('LayToIdle') });
     for (const k of Object.keys(e.acts)) if (!e.acts[k]) delete e.acts[k];
     e.mixer.update(Math.random() * 2);
   } else if (fb) {
@@ -320,7 +347,7 @@ function spawnEnemy(menuMode, force) {
     for (const k of ENEMY_ANIMS) if (CL[k]) e.acts[k] = e.mixer.clipAction(CL[k]);
     e.mixer.update(Math.random() * 2);
   } else { const b = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0xdddddd })); b.scale.set(0.7, 1.7, 0.5); b.position.y = 0.85; e.model = new T.Group(); e.model.add(b); e.g.add(e.model); }
-  e.g.add(mkShadow(e.r * 2.0)); e.g.position.set(x, 0, z); scene.add(e.g); scene.add(e.bar); playAnim(e, 'Walking_A');
+  e.g.add(mkShadow(e.r * 2.0)); e.g.position.set(x, 0, z); scene.add(e.g); scene.add(e.bar); if (!menuMode && e.acts.Spawn_Ground) { const a = e.acts.Spawn_Ground; a.timeScale = Math.max(0.5, a.getClip().duration / 0.9); playAnim(e, 'Spawn_Ground', true); e.spawnAnim = true; } else playAnim(e, 'Walking_A');
   enemies.push(e); if (!menuMode) { run.spawned++; addRing(x, z, 0.4, 1.9, 0.6, 0xb59a7a); sparkZ(x, z, 0.3, 0xb59a7a, 14, 6); }
 }
 function spawnBoss() {
@@ -386,7 +413,7 @@ function hurtPlayer(d, sx, sz) {
   if (P.hp <= 0) { P.hp = 0; die(); }
 }
 function die() {
-  P.dead = true; playAnim(pl, 'death', true); sfx('hurt');
+  P.dead = true; if (!pl.ual) playAnim(pl, 'death', true); sfx('hurt');
   setTimeout(() => { if (state === 'play' && P.dead) { state = 'dead'; endRunSave(); $('overTxt').textContent = 'النقاط: ' + Math.floor(run.score) + '  |  فلوس المرحلة: ' + run.coins + '  |  قتلى: ' + run.kills; show('over'); hideHud(); } }, 1500);
 }
 function hideHud() { for (const i of ['hud', 'touch', 'wbar', 'bossbar', 'mini', 'xpbar']) $(i).classList.add('hidden'); }
@@ -397,7 +424,7 @@ function dropCoins(x, z, n, value) {
 function addScore(p) { const mult = 1 + Math.min(3, Math.floor(P.combo / 3) * 0.5); run.score += Math.round(p * mult * (1 + 0.1 * (LV.n - 1))); }
 function hitEnemy(e, dmg, dx, dz, crit) {
   if (e.dead) return;
-  e.hp -= dmg; e.hitT = 0.12; if (e.def.ual && e.acts.Hit && !e.dead && e.lockT <= 0 && e.hp > 0 && (crit || Math.random() < 0.18)) { playAnim(e, 'Hit', true); e.lockT = 0.4; } const l = Math.hypot(dx, dz) || 1; e.kx += dx / l * 3; e.kz += dz / l * 3;
+  e.hp -= dmg; e.hitT = 0.12; { const hk = e.acts.Hit ? 'Hit' : (e.acts.Hit_A ? (Math.random() < 0.5 ? 'Hit_A' : 'Hit_B') : null); if (hk && e.acts[hk] && !e.dead && e.lockT <= 0 && e.hp > 0 && (crit || Math.random() < 0.18)) { playAnim(e, hk, true); e.lockT = 0.4; } } const l = Math.hypot(dx, dz) || 1; e.kx += dx / l * 3; e.kz += dz / l * 3;
   ftext(e.x, 2.3, e.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(e.x, e.z, 1.1, crit ? 0xffe14d : 0xffffff, crit ? 8 : 4, 5); sfx('hit');
   if (e.hp <= 0) killEnemy(e);
 }
@@ -410,7 +437,7 @@ function killEnemy(e) {
   if (Math.random() < 0.07) { const m = prop('p_heart', 2.6); m.position.set(e.x, 0.5, e.z); scene.add(m); pickups.push({ kind: 'heart', x: e.x, z: e.z, y: 0.5, vx: 0, vz: 0, vy: 4, m, v: 0, t: 0 }); }
   if (P.combo >= 10 && P.combo % 10 === 0) { banner('كومبو ' + P.combo + '!', 900); shake = Math.max(shake, 0.2); }
   if (P.combo >= 3 && P.combo % 3 === 0) ftext(P.x, 2.9, P.z, 'كومبو x' + (1 + Math.min(3, Math.floor(P.combo / 3) * 0.5)), '#7dffb0');
-  playAnim(e, 'Death_A', true); sfx('kill'); sparkZ(e.x, e.z, 1, 0xe8e8e8, 10, 7);
+  playAnim(e, e.acts.Death_B && Math.random() < 0.5 ? 'Death_B' : 'Death_A', true); sfx('kill'); sparkZ(e.x, e.z, 1, 0xe8e8e8, 10, 7);
 }
 function hitBoss(dmg, crit) {
   if (!boss || boss.dead) return;
@@ -690,7 +717,7 @@ function renderShop() {
   });
   if (shopTab === 's') SKINS.forEach((s, i) => {
     const eq = save.skin === i;
-    card(ASSETS['skin_' + s.k] ? 'data:image/png;base64,' + ASSETS['skin_' + s.k] : null, s.name, 'شكل الشخصية', eq ? 'مُجهّز' : 'استخدم', 'g', eq, () => { save.skin = i; doSave(); renderShop(); });
+    card(s.ual ? swatch(s.c) : (ASSETS['skin_' + s.k] ? 'data:image/png;base64,' + ASSETS['skin_' + s.k] : null), s.name, 'شكل الشخصية', eq ? 'مُجهّز' : 'استخدم', 'g', eq, () => { save.skin = i; doSave(); renderShop(); });
   });
   if (eqm && shopTab !== 's') { const h = document.createElement('div'); h.className = 'sub'; h.textContent = 'اللي معاك بس بيظهر هنا. اشتري الباقي من المتجر.'; L.appendChild(h); }
 }
@@ -786,19 +813,19 @@ function step(dt) {
     if (run.pend > 0 && state === 'play' && !P.dead) openPerk();
   } else if (state === 'menu') { for (const e of enemies) { e.fx = Math.sin(tAll + e.x); e.fz = Math.cos(tAll + e.z); } }
   const moving = Math.hypot(P.vx, P.vz) > 0.8;
-  if (!P.dead) { if (moving && active) playAnim(pl, 'run'); else if (P.shootT > 0 && pl.acts.shoot) playAnim(pl, 'shoot'); else playAnim(pl, 'idle'); }
+  if (pl.ual) { if (state !== 'pause') ualAnim(moving && active); } else if (!P.dead) { if (moving && active) playAnim(pl, 'run'); else if (P.shootT > 0 && pl.acts.shoot) playAnim(pl, 'shoot'); else playAnim(pl, 'idle'); }
   if (pl.mixer) pl.mixer.update(anim ? dt : 0);
   pl.root.position.set(P.x, 0, P.z); pl.model.rotation.y = Math.atan2(P.fx, P.fz);
   { let tx = 0, ty = 0; const wk = Math.max(0, P.wakeT);
     if (state === 'play' && !P.wokeFx) { P.wokeFx = true; addRing(P.x, P.z, 0.5, 2.6, 0.7, 0x9ad7ff); sparkZ(P.x, P.z, 0.3, 0xb59a7a, 18, 7); }
-    if (!P.dead) { if (wk > 0) { tx = -1.3 * wk * wk; ty = -0.9 * wk; } else if (P.hurtT > 0) tx = -0.45 * (P.hurtT / 0.3); else if (P.dashT > 0) tx = 0.6; }
+    if (!P.dead && !pl.ual) { if (wk > 0) { tx = -1.3 * wk * wk; ty = -0.9 * wk; } else if (P.hurtT > 0) tx = -0.45 * (P.hurtT / 0.3); else if (P.dashT > 0) tx = 0.6; }
     pl.model.rotation.x = tx; pl.model.position.y = ty;
-    if (pl.helm) { if (!pl.hhead && pl.model.children[0]) pl.hhead = pl.model.children[0].getObjectByName('Head') || -1; if (pl.hhead && pl.hhead !== -1) { pl.model.updateMatrixWorld(true); pl.hhead.getWorldPosition(tv); pl.helm.position.set(tv.x, tv.y + 0.34, tv.z); pl.helm.rotation.y = Math.atan2(P.fx, P.fz); pl.helm.visible = !P.dead; } else pl.helm.visible = false; }
+    if (pl.helm) { if (!pl.hhead && pl.model.children[0]) pl.hhead = pl.model.children[0].getObjectByName('Head') || -1; if (pl.ual) pl.helm.scale.setScalar(0.62); if (pl.hhead && pl.hhead !== -1) { pl.model.updateMatrixWorld(true); pl.hhead.getWorldPosition(tv); pl.helm.position.set(tv.x, tv.y + (pl.ual ? 0.13 : 0.34), tv.z); pl.helm.rotation.y = Math.atan2(P.fx, P.fz); pl.helm.visible = !P.dead; } else pl.helm.visible = false; }
     const hk = P.hurtT > 0 ? 1 : 0; if (pl.mats && pl.hk !== hk) { pl.hk = hk; for (const m of pl.mats) if (m.emissive) m.emissive.setRGB(hk ? 0.8 : 0, hk ? 0.08 : 0, hk ? 0.08 : 0); } }
   pl.root.visible = !(state === 'play' && P.inv > 0 && Math.floor(tAll * 14) % 2 === 0 && !P.dead);
   if (pl.guns) for (let s = 0; s < 2; s++) {
     const G = pl.guns[s]; G.visible = !P.dead && !G.userData.off; if (!G.visible) continue;
-    if (!pl.hbs[s] && pl.model && pl.model.children[0]) pl.hbs[s] = pl.model.children[0].getObjectByName(s ? 'LeftHand' : 'RightHand') || -1;
+    if (!pl.hbs[s] && pl.model && pl.model.children[0]) pl.hbs[s] = pl.model.children[0].getObjectByName(pl.ual ? (s ? 'hand_l' : 'hand_r') : (s ? 'LeftHand' : 'RightHand')) || -1;
     const mz = pl.mz[s];
     if (pl.hbs[s] && pl.hbs[s] !== -1) {
       pl.model.updateMatrixWorld(true); pl.hbs[s].getWorldPosition(tv); const k = mz * 0.3;
@@ -813,7 +840,7 @@ function step(dt) {
   if (target && state === 'play' && save.aa) { ringT.visible = true; ringT.position.set(target.x, 0.07, target.z); ringT.scale.setScalar(target.r * 1.25 + Math.sin(tAll * 8) * 0.05); } else ringT.visible = false;
   for (const e of enemies) {
     if (e.mixer && Math.abs(e.x - P.x) < 30) e.mixer.update(anim ? dt : 0);
-    e.g.position.set(e.x, e.dead ? -Math.max(0, e.deadT - 1.0) * 1.2 : -Math.max(0, e.rise) / 0.9 * 2.0, e.z); e.model.rotation.y = Math.atan2(e.fx, e.fz);
+    e.g.position.set(e.x, e.dead ? -Math.max(0, e.deadT - 1.0) * 1.2 : (e.spawnAnim ? 0 : -Math.max(0, e.rise) / 0.9 * 2.0), e.z); e.model.rotation.y = Math.atan2(e.fx, e.fz);
     if (e.def.fbx || e.def.ual) { if (e.dead) { e.model.rotation.x = -Math.min(1, e.deadT * 3) * 1.45; e.model.position.y = 0; } else if (e.def.fbx) { const mv = Math.hypot(e.x - (e.lx === undefined ? e.x : e.lx), e.z - (e.lz === undefined ? e.z : e.lz)) / Math.max(dt, 0.001) > 0.5 ? 1 : 0, ph = tAll * 9 + e.x * 3; e.lx = e.x; e.lz = e.z; e.model.position.y = Math.abs(Math.sin(ph)) * 0.14 * mv; e.model.rotation.z = Math.sin(ph) * 0.06 * mv; e.model.rotation.x = 0.1 * mv; if (e.limbs) { const sw = Math.sin(ph) * 0.85 * mv, idle = Math.sin(tAll * 2 + e.x) * 0.04; for (const l of e.limbs) { if (l.kind === 'leg') l.o.rotation.x = sw * l.side; else { l.o.rotation.z = (l.side > 0 ? -1.15 : 1.15) + idle; l.o.rotation.x = -sw * l.side * 0.6; } } } } } e.model.scale.setScalar(1 + e.hitT * 1.5);
     { const fl = e.dead ? 0 : (e.hitT > 0 ? 1 : (e.fuse > 0 && Math.sin(tAll * 40) > 0 ? 1 : 0)), key = fl + (e.elite ? 2 : 0); if (e.flash !== key) { e.flash = key; for (const m of e.mats) if (m.emissive) m.emissive.setRGB(fl ? 0.9 : (e.elite ? 0.25 : 0), fl ? 0.15 : (e.elite ? 0.18 : 0), fl ? 0.1 : 0); } }
     const show = !e.dead && e.hp < e.maxhp; e.bar.visible = show;
@@ -890,16 +917,16 @@ async function loadFBX() {
 /* ------------------------------------------------------------------ التحميل */
 async function loadAll() {
   const keys = ['char', 'a_idle', 'a_run', 'a_shoot', 'a_death', 'sk_Minion', 'sk_Warrior', 'sk_Rogue', 'sk_Mage', 'kk_gen', 'kk_move']
-    .concat(['ual']).concat(WEAPONS.map(w => 'bl_' + w.k)).concat(['block-grass-large', 'block-snow-large', 'coin-gold', 'heart', 'tree-pine', 'tree', 'tree-pine-snow', 'rocks', 'flowers'].map(k => 'p_' + k));
+    .concat(['ual', 'ual1']).concat(WEAPONS.map(w => 'bl_' + w.k)).concat(['block-grass-large', 'block-snow-large', 'coin-gold', 'heart', 'tree-pine', 'tree', 'tree-pine-snow', 'rocks', 'flowers'].map(k => 'p_' + k));
   let done = 0;
   for (const k of keys) {
     try { if (!ASSETS[k]) throw new Error('missing ' + k); M[k] = await parseGLB(k); } catch (e) { showErr('load ' + k + ': ' + (e && e.message || e)); }
     done++; $('lfill').style.width = (done / (keys.length + 3) * 100) + '%'; if (done % 4 === 0) await new Promise(r => setTimeout(r, 0));
   }
-  for (const g of ['kk_gen', 'kk_move', 'ual']) if (M[g]) for (const a of M[g].animations) CL[a.name] = a;
+  for (const g of ['kk_gen', 'kk_move', 'ual', 'ual1']) if (M[g]) for (const a of M[g].animations) CL[a.name] = a;
   await loadFBX();
   await Promise.all(Object.keys(window.LASERS || {}).map(id => new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + LASERS[id][0], t => { t.encoding = T.sRGBEncoding; LZ_TEX[id] = { t, a: LASERS[id][1] }; res(); }, undefined, () => res()); } catch (e) { res(); } })));
-  await Promise.all(SKINS.map((s, i) => new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + ASSETS['skin_' + s.k], t => { t.flipY = false; t.encoding = T.sRGBEncoding; SKIN_TEX[i] = t; res(); }, undefined, () => res()); } catch (e) { res(); } })));
+  await Promise.all(SKINS.map((s, i) => s.ual ? Promise.resolve() : new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + ASSETS['skin_' + s.k], t => { t.flipY = false; t.encoding = T.sRGBEncoding; SKIN_TEX[i] = t; res(); }, undefined, () => res()); } catch (e) { res(); } })));
   try {
     const obj = new T.OBJLoader().parse(atob(ASSETS.spider_obj));
     const tex = await new Promise(res => new T.TextureLoader().load('data:image/jpeg;base64,' + ASSETS.spider_tex, t => { t.encoding = T.sRGBEncoding; res(t); }, undefined, () => res(null)));
