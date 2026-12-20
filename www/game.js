@@ -171,18 +171,23 @@ function pickClip(gl) { const a = gl.animations || []; return a.find(x => !/targ
 
 const renderer = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
 renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
-renderer.shadowMap.enabled = save.fx !== false; renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.enabled = save.fx !== false; renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(40, 16 / 9, 0.1, 300);
 const hemi = new T.HemisphereLight(0xffffff, 0x8899aa, 0.9); scene.add(hemi);
 const sun = new T.DirectionalLight(0xffffff, 1.0); sun.position.set(-8, 16, 6); scene.add(sun); scene.add(sun.target);
-sun.castShadow = save.fx !== false; sun.shadow.mapSize.set(1024, 1024); { const sc = sun.shadow.camera; sc.left = -19; sc.right = 19; sc.top = 19; sc.bottom = -19; sc.near = 2; sc.far = 60; } sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+sun.castShadow = save.fx !== false; sun.shadow.mapSize.set(2048, 2048); { const sc = sun.shadow.camera; sc.left = -17; sc.right = 17; sc.top = 17; sc.bottom = -17; sc.near = 2; sc.far = 60; } sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+const rim = new T.DirectionalLight(0x9fc4ff, 0.5); rim.position.set(9, 9, -9); scene.add(rim);
+const pGlow = new T.PointLight(0xfff0d0, 0.5, 7, 2); scene.add(pGlow);
+const DL = [new T.PointLight(0xffffff, 0, 16, 2), new T.PointLight(0xffffff, 0, 16, 2), new T.PointLight(0xffffff, 0, 16, 2)]; for (const l of DL) { scene.add(l); l.userData = { t: 0, d: 0.1, i: 0 }; }
+function flashLight(x, y, z, col, int, dur) { let l = DL.find(o => o.userData.t <= 0) || DL[0]; l.color.setHex(col); l.position.set(x, y, z); l.userData.i = int; l.userData.d = dur; l.userData.t = dur; l.intensity = int; }
+function updLights(dt) { for (const l of DL) { const u = l.userData; if (u.t > 0) { u.t -= dt; l.intensity = Math.max(0, u.t / u.d) * u.i; } else l.intensity = 0; } pGlow.position.set(P.x, 2.4, P.z); }
 const THEME_LIGHT = [
-  { hemi: [0xe6f4ff, 0x5f7f48, 0.85], sun: [0xfff0cf, 1.15], exp: 1.15 },
-  { hemi: [0xeaf3ff, 0x7f93b4, 0.7], sun: [0xdbe6ff, 0.9], exp: 1.0 },
-  { hemi: [0xffc49a, 0x4a2a5a, 0.8], sun: [0xff9a55, 1.3], exp: 1.2 },
+  { hemi: [0xe6f4ff, 0x5f7f48, 0.8], sun: [0xfff0cf, 1.2], exp: 1.12, rim: [0x9fc4ff, 0.5], glow: [0xfff0d0, 0.5], vig: '0,10,0' },
+  { hemi: [0xeaf3ff, 0x7f93b4, 0.65], sun: [0xdbe6ff, 0.95], exp: 0.98, rim: [0xb8d8ff, 0.7], glow: [0xcfe6ff, 0.6], vig: '0,10,40' },
+  { hemi: [0xffc49a, 0x4a2a5a, 0.7], sun: [0xff9a55, 1.35], exp: 1.15, rim: [0xff6fa8, 0.7], glow: [0xffb070, 0.8], vig: '40,0,30' },
 ];
-function applyLights(i) { const t = THEME_LIGHT[i]; hemi.color.setHex(t.hemi[0]); hemi.groundColor.setHex(t.hemi[1]); hemi.intensity = t.hemi[2]; sun.color.setHex(t.sun[0]); sun.intensity = t.sun[1]; renderer.toneMappingExposure = t.exp; }
+function applyLights(i) { const t = THEME_LIGHT[i]; hemi.color.setHex(t.hemi[0]); hemi.groundColor.setHex(t.hemi[1]); hemi.intensity = t.hemi[2]; sun.color.setHex(t.sun[0]); sun.intensity = t.sun[1]; renderer.toneMappingExposure = t.exp; rim.color.setHex(t.rim[0]); rim.intensity = t.rim[1]; pGlow.color.setHex(t.glow[0]); pGlow.intensity = t.glow[1]; const v = document.getElementById('vig'); if (v) v.style.setProperty('--vc', t.vig); }
 function setFx(v) { save.fx = v; doSave(); renderer.shadowMap.enabled = v; sun.castShadow = v; scene.traverse(o => { if (o.userData && o.userData.blob) o.visible = !v; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.needsUpdate = true; } }); const b = document.getElementById('pFx'); if (b) b.textContent = 'الظلال والجودة العالية: ' + (v ? 'شغال' : 'مقفول'); }
 const castAll = o => { o.traverse(m => { if (m.isMesh) m.castShadow = true; }); return o; };
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -327,6 +332,7 @@ function buildLevel(n) {
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.receiveShadow = true; lvGroup.add(im);
   }
   const R = rng(n * 31 + 5);
+  for (const o of LV.obst) { const dc = new T.Mesh(shadowGeo, shadowMat); dc.scale.setScalar(o.r * 2.6); dc.position.set(o.x, 0.03, o.z); lvGroup.add(dc); }
   for (const o of LV.obst) { const key = o.rock ? 'rocks' : th.trees[Math.floor(o.k * 10) % th.trees.length]; const m = castAll(prop('p_' + key, o.rock ? 2.4 : o.s * 0.85)); m.position.set(o.x, 0, o.z); m.rotation.y = o.k * 6.28; lvGroup.add(m); }
   for (const d of LV.decor) { if (LV.obst.some(o => Math.hypot(o.x - d.x, o.z - d.z) < 2)) continue; const m = prop('p_flowers', 1.8); m.position.set(d.x, 0, d.z); m.rotation.y = d.k * 6; lvGroup.add(m); }
   for (let a = -half - 1.5; a <= half + 1.5; a += 3) for (const [x, z] of [[a, -half - 1.8], [a, half + 1.8], [-half - 1.8, a], [half + 1.8, a]]) { const m = prop('p_' + th.trees[Math.floor(R() * 10) % th.trees.length], 2.3 + R() * 0.6); m.position.set(x + (R() - 0.5), 0, z + (R() - 0.5)); m.rotation.y = R() * 6; lvGroup.add(m); }
@@ -425,6 +431,7 @@ function vfx(k, x, y, z, size, col, fps) {
   if (!s) { if (VFXP.length >= 28) return; const m = new T.SpriteMaterial({ transparent: true, depthWrite: false, fog: false }); const sp = new T.Sprite(m); sp.visible = false; scene.add(sp); s = { sp, m, on: false }; VFXP.push(s); }
   s.on = true; s.k = k; s.t = 0; s.fps = fps || 16; s.size = size; s.m.color.setHex(col === undefined ? 0xffffff : col); s.m.blending = k === 'ice' ? T.NormalBlending : T.AdditiveBlending; s.m.map = VFXF[k][0]; s.m.opacity = 1; s.m.needsUpdate = true;
   s.sp.position.set(x, y, z); s.sp.scale.set(size, size, 1); s.sp.visible = true;
+  if (size >= 4 && (k === 'fire' || k === 'bolt' || k === 'ice' || k === 'heal')) flashLight(x, 3, z, k === 'fire' ? 0xff8a3d : (k === 'bolt' ? 0xaee0ff : (k === 'ice' ? 0x9fd8ff : 0x9fffb0)), Math.min(7, size * 0.7), 0.35);
 }
 function updVfx(dt) {
   for (const s of VFXP) { if (!s.on) continue; s.t += dt; const f = Math.floor(s.t * s.fps); if (f >= 8) { s.on = false; s.sp.visible = false; continue; } s.m.map = VFXF[s.k][f]; s.m.opacity = f >= 6 ? 0.55 : 1; }
@@ -456,7 +463,7 @@ function fire(dx, dz, slot) {
     const off = n > 1 ? (i - (n - 1) / 2) * spread : (Math.random() - 0.5) * w.spr, a = base + off, isC = Math.random() < crit;
     addBullet(bullets, { x: mx, z: mz, y: 1.1, vx: Math.sin(a) * w.spd, vz: Math.cos(a) * w.spd, dmg: s.dmg * (isC ? 2 : 1), crit: isC, pier: w.pier + pkv('pierce'), life: w.life, col: isC ? 0xffe14d : w.col, sz: w.sz, friendly: true, el: w.el, tint: BSKINS[save.bsk || 0].c, lz: isC ? '18' : (w.lz || LZ_OF[w.k]) });
   }
-  sparkZ(mx, mz, 1.1, w.col, 3, 4); sfx('shoot');
+  sparkZ(mx, mz, 1.1, w.col, 3, 4); flashLight(mx, 1.6, mz, w.col, 2.2, 0.07); sfx('shoot');
 }
 function hurtPlayer(d, sx, sz) {
   if (P.inv > 0 || P.dead || state !== 'play' || P.bShield > 0) return;
@@ -1038,7 +1045,7 @@ function step(dt) {
   camX = lerp(camX, tx, Math.min(1, dt * 5)); camZ = lerp(camZ, tz, Math.min(1, dt * 5));
   shake = Math.max(0, shake - dt); const sh = shake * 0.6;
   camera.position.set(camX + (Math.random() - 0.5) * sh, 18.5 + (Math.random() - 0.5) * sh * 0.5, camZ + 12); camera.lookAt(camX, 0, camZ - 0.6);
-  sun.position.set(camX - 8, 16, camZ + 6); sun.target.position.set(camX, 0, camZ); sun.target.updateMatrixWorld();
+  { const ao = Math.sin(tAll * 0.02) * 0.45; sun.position.set(camX - 8 * Math.cos(ao) - 6 * Math.sin(ao), 16, camZ + 6 * Math.cos(ao) - 8 * Math.sin(ao)); } updLights(dt); sun.target.position.set(camX, 0, camZ); sun.target.updateMatrixWorld();
   miniT -= dt; if (miniT <= 0 && active) { miniT = 0.1; drawMini(); }
 }
 
