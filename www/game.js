@@ -19,6 +19,14 @@ const WEAPONS = [
   { k: 'l', name: 'الليزر الثنائي', price: 1400, dmg: 24, rate: 0.20, spd: 32, pel: 2, spr: 0.07, pier: 1, col: 0xff4d6d, sz: 0.2,  len: 1.0, life: 0.5 },
   { k: 'n', name: 'مدفع البلازما',  price: 2200, dmg: 55, rate: 0.42, spd: 28, pel: 1, spr: 0,    pier: 4, col: 0xc66bff, sz: 0.45, len: 1.1, life: 0.55 },
   { k: 'r', name: 'المدمّر',        price: 4000, dmg: 32, rate: 0.10, spd: 32, pel: 2, spr: 0.09, pier: 2, col: 0x4dffb0, sz: 0.26, len: 1.2, life: 0.5 },
+  { k: 'b', name: 'مسدس الشرارة',    price: 320,   dmg: 14,  rate: 0.26, spd: 25, pel: 1, spr: 0.05, pier: 0, col: 0x66ffcc, sz: 0.2,  len: 1.0, life: 0.55, lz: '08' },
+  { k: 'c', name: 'الكاربين',          price: 650,   dmg: 10,  rate: 0.16, spd: 27, pel: 1, spr: 0.06, pier: 0, col: 0xffd966, sz: 0.19, len: 1.1, life: 0.55, lz: '16' },
+  { k: 'f', name: 'القاذفة الثقيلة',   price: 1100,  dmg: 22,  rate: 0.5,  spd: 24, pel: 3, spr: 0.18, pier: 0, col: 0xff8a4d, sz: 0.3,  len: 1.2, life: 0.45, lz: '21' },
+  { k: 'g', name: 'بندقية الصيد',      price: 1800,  dmg: 120, rate: 1.3,  spd: 50, pel: 1, spr: 0,    pier: 5, col: 0x9cff7a, sz: 0.28, len: 1.7, life: 0.55, lz: '15' },
+  { k: 'i', name: 'مدفع الصدمة',       price: 2900,  dmg: 30,  rate: 0.35, spd: 28, pel: 2, spr: 0.12, pier: 2, col: 0x7aa8ff, sz: 0.3,  len: 1.2, life: 0.5,  lz: '12' },
+  { k: 'j', name: 'رشاش الجحيم',       price: 5200,  dmg: 14,  rate: 0.07, spd: 33, pel: 1, spr: 0.1,  pier: 1, col: 0xff5a3d, sz: 0.22, len: 1.3, life: 0.5,  lz: '24' },
+  { k: 'k', name: 'السلاح الكهربائي',  price: 7500,  dmg: 45,  rate: 0.25, spd: 36, pel: 3, spr: 0.14, pier: 3, col: 0x66ccff, sz: 0.3,  len: 1.2, life: 0.5,  lz: '26' },
+  { k: 'm', name: 'سلاح النهاية',      price: 12000, dmg: 90,  rate: 0.2,  spd: 34, pel: 4, spr: 0.2,  pier: 4, col: 0xff66ff, sz: 0.4,  len: 1.3, life: 0.55, lz: '60' },
 ];
 const UPS = [
   { k: 'hp',   name: 'الصحة',            desc: '+25 صحة لكل مستوى',          max: 8,  base: 100, mul: 1.55 },
@@ -110,7 +118,7 @@ function genLevel(n) {
   const R = rng(n * 7919 + 13);
   const boss = n % 3 === 0;
   const half = 24 + Math.min(10, n);
-  const total = Math.min(80, 10 + 5 * n), aliveCap = Math.min(26, 7 + 2 * n);
+  const total = Math.min(170, 22 + 8 * n), aliveCap = Math.min(34, 8 + 2 * n);
   const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 4) types.push('horror'); if (n >= 7) types.push('horror');
   const obst = [], cnt = Math.min(34, 14 + n * 2);
   for (let i = 0, tries = 0; i < cnt && tries < 400; tries++) {
@@ -337,7 +345,7 @@ function fire(dx, dz, slot) {
   const n = w.pel + pkv('multi'), spread = w.pel > 1 ? w.spr : 0.13, crit = 0.06 + 0.1 * pkv('crit');
   for (let i = 0; i < n; i++) {
     const off = n > 1 ? (i - (n - 1) / 2) * spread : (Math.random() - 0.5) * w.spr, a = base + off, isC = Math.random() < crit;
-    addBullet(bullets, { x: mx, z: mz, y: 1.1, vx: Math.sin(a) * w.spd, vz: Math.cos(a) * w.spd, dmg: s.dmg * (isC ? 2 : 1), crit: isC, pier: w.pier + pkv('pierce'), life: w.life, col: isC ? 0xffe14d : w.col, sz: w.sz, friendly: true, lz: isC ? '18' : LZ_OF[w.k] });
+    addBullet(bullets, { x: mx, z: mz, y: 1.1, vx: Math.sin(a) * w.spd, vz: Math.cos(a) * w.spd, dmg: s.dmg * (isC ? 2 : 1), crit: isC, pier: w.pier + pkv('pierce'), life: w.life, col: isC ? 0xffe14d : w.col, sz: w.sz, friendly: true, lz: isC ? '18' : (w.lz || LZ_OF[w.k]) });
   }
   sparkZ(mx, mz, 1.1, w.col, 3, 4); sfx('shoot');
 }
