@@ -246,7 +246,17 @@ function buildPlayer() {
   const base = M.char, useUal = SKINS[save.skin] && SKINS[save.skin].ual && M.ual1 && CL.Jog_Fwd_Loop && CL.Idle_Loop && CL.Pistol_Aim_Neutral && CL.Pistol_Shoot && CL.Death01;
   if (useUal) {
     const model = T.SkeletonUtils.clone(M.ual1.scene); model.scale.setScalar(1.3); const col = new T.Color(SKINS[save.skin].c).multiply(new T.Color(ARMORS[save.armEq].tint)).multiplyScalar(0.8);
-    pl.mats = []; model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); o.material.map = null; o.material.color.copy(col); o.material.roughness = 0.55; o.material.emissive = col.clone().multiplyScalar(0.22); o.material.userData.emi = o.material.emissive.clone(); pl.mats.push(o.material); } });
+    pl.mats = []; const shirt = new T.Color(SKINS[save.skin].c).multiply(new T.Color(ARMORS[save.armEq].tint)), cSkin = new T.Color(0xe3a77f), cPants = new T.Color(0x2c3a5c), cShoe = new T.Color(0x1d1d22), cHair = new T.Color(0x2b1a10);
+    model.traverse(o => { if (o.isMesh) {
+      o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); o.material.map = null; o.material.color.setRGB(1, 1, 1); o.material.vertexColors = true; o.material.roughness = 0.6; o.material.emissive = new T.Color(0x000000); o.material.userData.emi = o.material.emissive.clone();
+      const g = o.geometry, ps = g.attributes.position, ca = new Float32Array(ps.count * 3), tc = new T.Color();
+      for (let i = 0; i < ps.count; i++) {
+        const x = Math.abs(ps.getX(i)), y = ps.getY(i);
+        if (x > 0.22 && y > 1.2) tc.copy(x > 0.8 ? cSkin : shirt); else if (y < 0.1) tc.copy(cShoe); else if (y < 0.95) tc.copy(cPants); else if (y < 1.5) tc.copy(shirt); else if (y > 1.74) tc.copy(cHair); else tc.copy(cSkin);
+        ca[i * 3] = tc.r; ca[i * 3 + 1] = tc.g; ca[i * 3 + 2] = tc.b;
+      }
+      g.setAttribute('color', new T.BufferAttribute(ca, 3)); o.material.needsUpdate = true; pl.mats.push(o.material);
+    } });
     pl.model = new T.Group(); pl.model.rotation.order = 'YXZ'; pl.model.add(model); pl.root.add(pl.model); pl.mixer = new T.AnimationMixer(model);
     const sp = (c, up) => new T.AnimationClip(c.name + (up ? '_U' : '_L'), c.duration, c.tracks.filter(t => UP_RE.test(t.name) === up));
     const A = (clip, once, ts) => { if (!clip) return null; const a = pl.mixer.clipAction(clip); if (once) { a.setLoop(T.LoopOnce, 1); a.clampWhenFinished = true; } if (ts) a.timeScale = ts; return a; };
