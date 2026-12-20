@@ -32,7 +32,13 @@ const fs = require('fs'), path = require('path');
   for (let k = 0; k < 3; k++) { await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 40; j++) { g.P.hp = g.P.maxhp; g.step(1 / 60); } }); await pg.waitForTimeout(200); }
   await pg.screenshot({ path: path.join(outDir, '6-boss.png') });
   log.push('fbx=' + (await pg.evaluate(() => JSON.stringify(window.__game.fbx))));
-  await pg.evaluate(() => { const g = window.__game; g.save.loot = { bone: 3, crystal: 2 }; document.getElementById('pPause') && 0; });
+  await pg.evaluate(() => { const g = window.__game; g.save.loot = { bone: 3, crystal: 7, gem: 1 }; g.save.wlv = { 5: 2 }; g.showShop('f'); }); await pg.waitForTimeout(300);
+  await pg.screenshot({ path: path.join(outDir, '7-forge.png') });
+  await pg.evaluate(() => { window.__game.showShop('a'); }); await pg.waitForTimeout(300);
+  await pg.screenshot({ path: path.join(outDir, '8-armor.png') });
+  await pg.evaluate(() => { const g = window.__game; g.save.helm = [0,1,2,3,4]; g.save.helmEq = 3; g.save.armEq = 2; g.save.bootEq = 0; document.getElementById('shopBack').click(); });
+  await pg.evaluate(() => { const g = window.__game; g.setLevel(5); g.startPlay(); for (let i = 0; i < 6; i++) g.spawnEnemy(false, 'horror'); for (let j = 0; j < 120; j++) { g.P.hp = g.P.maxhp; g.inp.mx = 0.3; g.inp.mz = 0.1; g.step(1 / 60); } }); await pg.waitForTimeout(300);
+  await pg.screenshot({ path: path.join(outDir, '9-helm.png') });
   await pg.evaluate(() => { window.__game.useNova(); }); await pg.waitForTimeout(150);
   await pg.screenshot({ path: path.join(outDir, '5-nova.png') });
   log.push('ERRBOX-END: ' + (await pg.evaluate(() => document.getElementById('err').textContent)));

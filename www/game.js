@@ -47,6 +47,22 @@ const ARMORS = [
   { name: 'الدرع الذهبي', price: 1600, red: 0.32, hp: 50,  tint: 0xffd24d, desc: 'يقلل الضرر 32% و +50 صحة' },
   { name: 'درع البلازما', price: 3500, red: 0.45, hp: 100, tint: 0xb07cff, desc: 'يقلل الضرر 45% و +100 صحة' },
 ];
+const HELMS = [
+  { name: 'بدون خوذة',   price: 0,    red: 0,    hp: 0,  tint: 0xffffff, desc: 'لا حماية' },
+  { name: 'خوذة جلد',    price: 120,  red: 0.04, hp: 0,  tint: 0xb98a5a, desc: 'ضرر أقل 4%' },
+  { name: 'خوذة حديد',   price: 380,  red: 0.07, hp: 10, tint: 0xaebdd4, desc: 'ضرر أقل 7% و +10 صحة' },
+  { name: 'خوذة ذهبية',  price: 900,  red: 0.10, hp: 25, tint: 0xffd24d, desc: 'ضرر أقل 10% و +25 صحة' },
+  { name: 'خوذة البلازما', price: 2000, red: 0.14, hp: 45, tint: 0xb07cff, desc: 'ضرر أقل 14% و +45 صحة' },
+];
+const BOOTS = [
+  { name: 'بدون حذاء',   price: 0,    red: 0,    spd: 0,    tint: 0xffffff, desc: 'عادي' },
+  { name: 'حذاء خفيف',   price: 100,  red: 0.01, spd: 0.04, tint: 0xd9b48a, desc: 'سرعة +4%' },
+  { name: 'حذاء حديد',   price: 320,  red: 0.03, spd: 0.07, tint: 0xaebdd4, desc: 'سرعة +7% وضرر أقل 3%' },
+  { name: 'حذاء ذهبي',   price: 800,  red: 0.04, spd: 0.11, tint: 0xffd24d, desc: 'سرعة +11% وضرر أقل 4%' },
+  { name: 'حذاء البرق',  price: 1800, red: 0.06, spd: 0.16, tint: 0x66e0ff, desc: 'سرعة +16% وضرر أقل 6%' },
+];
+const wlv = i => (save.wlv && save.wlv[i]) || 0;
+const armRed = () => Math.min(0.7, ARMORS[save.armEq].red + HELMS[save.helmEq].red + BOOTS[save.bootEq].red);
 const PERKS = [
   { k: 'dmg',    name: 'ضرر أقوى',        desc: '+20% ضرر',                 max: 8 },
   { k: 'rate',   name: 'ضرب أسرع',        desc: '+15% سرعة إطلاق',          max: 8 },
@@ -77,10 +93,10 @@ const BASE_RUN = 6.6, PR = 0.45;
 
 /* ------------------------------------------------------------------ الحفظ */
 const SAVE_KEY = 'skeleton_hunter_ahmed_v2';
-const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 0, mute: false, aa: false, af: false, arm: [0], armEq: 0, eq2: -1, loot: {} });
+const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 0, mute: false, aa: false, af: false, arm: [0], armEq: 0, eq2: -1, loot: {}, wlv: {}, helm: [0], helmEq: 0, boot: [0], bootEq: 0 });
 let save = DEF_SAVE();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (e) {}
-if (!save.up) save.up = {}; if (save.eq2 === undefined) save.eq2 = -1; if (!save.loot) save.loot = {}; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
+if (!save.up) save.up = {}; if (save.eq2 === undefined) save.eq2 = -1; if (!save.loot) save.loot = {}; if (!save.wlv) save.wlv = {}; if (!save.helm) save.helm = [0]; if (!save.helmEq) save.helmEq = 0; if (!save.boot) save.boot = [0]; if (!save.bootEq) save.bootEq = 0; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
 function doSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 const upLv = k => save.up[k] || 0;
 
@@ -183,7 +199,7 @@ let enemies = [], boss = null, bullets = [], ebullets = [], pickups = [], rings 
 let shake = 0, camX = 0, camZ = 0, flash = 0, tAll = 0;
 const inp = { mx: 0, mz: 0, fire: false, kx: 0, kz: 0, ax: 0, az: 0, aim: false };
 const pkv = k => P.pk[k] || 0;
-const maxHpNow = () => 100 + 25 * upLv('hp') + ARMORS[save.armEq].hp + 30 * pkv('hp');
+const maxHpNow = () => 100 + 25 * upLv('hp') + ARMORS[save.armEq].hp + HELMS[save.helmEq].hp + 30 * pkv('hp');
 const pl = { root: null, model: null, mixer: null, acts: {}, cur: '', gun: null, muzzle: 1, hand: null };
 const SKIN_TEX = {}; let SPIDER = null;
 let ringP = null, ringT = null;
@@ -197,8 +213,8 @@ function playAnim(o, name, once) {
 
 /* ------------------------------------------------------------------ اللاعب */
 function buildPlayer() {
-  if (pl.root) { scene.remove(pl.root); for (const G of pl.guns || []) scene.remove(G); }
-  pl.hbs = [null, null]; pl.root = new T.Group(); pl.acts = {}; pl.cur = ''; pl.mixer = null; pl.hand = null;
+  if (pl.root) { scene.remove(pl.root); for (const G of pl.guns || []) scene.remove(G); if (pl.helm) scene.remove(pl.helm); }
+  pl.hbs = [null, null]; pl.hhead = null; pl.root = new T.Group(); pl.acts = {}; pl.cur = ''; pl.mixer = null; pl.hand = null;
   const base = M.char;
   if (base) {
     const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(0.58);
@@ -208,6 +224,7 @@ function buildPlayer() {
     for (const k of ['idle', 'run', 'shoot', 'death']) { const gl = M['a_' + k]; if (gl) { const c = pickClip(gl); if (c) pl.acts[k] = pl.mixer.clipAction(c); } }
   } else { const b = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0x3d7bff })); b.scale.set(0.7, 1.7, 0.5); b.position.y = 0.85; pl.model = new T.Group(); pl.model.add(b); pl.root.add(pl.model); }
   pl.root.add(mkShadow(1.0));
+  pl.helm = new T.Group(); scene.add(pl.helm); { const h = save.helmEq; if (h > 0) { const c = HELMS[h].tint, dome = new T.Mesh(new T.SphereGeometry(0.3, 14, 10, 0, PI * 2, 0, PI * 0.62), new T.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.6 })), crest = new T.Mesh(new T.BoxGeometry(0.06, 0.16, 0.36), new T.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.5 })); crest.position.set(0, 0.28, 0); dome.castShadow = true; pl.helm.add(dome); pl.helm.add(crest); } }
   pl.guns = [new T.Group(), new T.Group()]; pl.gun = pl.guns[0]; pl.mz = [1, 1]; scene.add(pl.guns[0]); scene.add(pl.guns[1]); scene.add(pl.root);
   if (!ringP) { ringP = mkRing(0x55ddff, 0.9); ringP.scale.setScalar(0.75); ringT = mkRing(0xff3355, 0.9); ringT.scale.setScalar(0.9); scene.add(ringP); scene.add(ringT); }
   if (!aimLine) { aimLine = new T.Mesh(aimGeo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false })); aimLine.position.y = 0.07; scene.add(aimLine); }
@@ -286,7 +303,7 @@ function spawnEnemy(menuMode, force) {
   const base = M['sk_' + def.model], fb = def.fbx && FBXM[hk || def.fbx];
   if (fb) {
     const model = T.SkeletonUtils.clone(fb); model.scale.setScalar(def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); for (const m of (Array.isArray(o.material) ? o.material : [o.material])) e.mats.push(m); } });
-    e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model);
+    e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model); e.limbs = []; model.traverse(o => { if (o.name && o.name.indexOf('limb_') === 0) { const p = o.name.split('_'); e.limbs.push({ o, kind: p[1], side: +p[2] }); } });
   } else if (base) {
     const model = T.SkeletonUtils.clone(base.scene); model.scale.setScalar(1.0 * def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); if (def.tint && o.material.color) o.material.color.setHex(def.tint); if (elite && o.material.color) o.material.color.setHex(0xffd24d); e.mats.push(o.material); } });
     e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model); e.mixer = new T.AnimationMixer(model);
@@ -337,7 +354,7 @@ function addBullet(list, o) {
   m.position.set(o.x, o.y || 1.1, o.z); scene.add(m);
   o.m = m; o.hit = []; list.push(o);
 }
-function curStats(wi) { const w = WEAPONS[wi === undefined ? save.eq : wi]; return { w, dmg: w.dmg * (1 + 0.12 * upLv('dmg')) * (1 + 0.2 * pkv('dmg')) * (P.bDmg > 0 ? 2 : 1), rate: w.rate / (1 + 0.08 * upLv('rate')) / (1 + 0.15 * pkv('rate')) / (P.bRage > 0 ? 2 : 1), spd: BASE_RUN * (1 + 0.05 * upLv('spd')) * (1 + 0.1 * pkv('spd')) }; }
+function curStats(wi) { const w = WEAPONS[wi === undefined ? save.eq : wi]; return { w, dmg: w.dmg * (1 + 0.15 * wlv(wi === undefined ? save.eq : wi)) * (1 + 0.12 * upLv('dmg')) * (1 + 0.2 * pkv('dmg')) * (P.bDmg > 0 ? 2 : 1), rate: w.rate / (1 + 0.03 * wlv(wi === undefined ? save.eq : wi)) / (1 + 0.08 * upLv('rate')) / (1 + 0.15 * pkv('rate')) / (P.bRage > 0 ? 2 : 1), spd: BASE_RUN * (1 + BOOTS[save.bootEq].spd) * (1 + 0.05 * upLv('spd')) * (1 + 0.1 * pkv('spd')) }; }
 function fire(dx, dz, slot) {
   const wi = slot ? save.eq2 : save.eq; if (wi === undefined || wi < 0) return;
   const s = curStats(wi), w = s.w; if (slot) P.fireCd2 = s.rate; else P.fireCd = s.rate; P.shootT = 0.25;
@@ -352,7 +369,7 @@ function fire(dx, dz, slot) {
 }
 function hurtPlayer(d, sx, sz) {
   if (P.inv > 0 || P.dead || state !== 'play' || P.bShield > 0) return;
-  d = Math.max(1, Math.round(d * (1 - ARMORS[save.armEq].red)));
+  d = Math.max(1, Math.round(d * (1 - armRed())));
   P.hp -= d; P.hurtT = 0.3; P.inv = 0.9; shake = 0.35; flash = 1; sfx('hurt');
   const dx = P.x - sx, dz = P.z - sz, l = Math.hypot(dx, dz) || 1; P.kx = dx / l * 7; P.kz = dz / l * 7;
   ftext(P.x, 2.2, P.z, '-' + d, '#ff5470'); sparkZ(P.x, P.z, 1, 0xff3355, 8, 7);
@@ -379,8 +396,9 @@ function killEnemy(e) {
   const c = (e.def.coin + Math.floor(LV.n / 2)) * (e.elite ? 3 : 1), nc = Math.min(6, Math.ceil(c / 3)); dropCoins(e.x, e.z, nc, Math.max(1, Math.round(c / nc)));
   gainXp(e.def.pts * (e.elite ? 3 : 1)); if (pkv('vamp')) P.hp = Math.min(P.maxhp, P.hp + 2 * pkv('vamp'));
   if (Math.random() < (e.elite ? 0.55 : 0.045)) dropPowerup(e.x, e.z);
-  { const r = Math.random(); if (e.elite) gainLoot('crystal', 1, e.x, e.z); else if (e.type === 'horror' && r < 0.35) gainLoot('gem', 1, e.x, e.z); else if (r < 0.07) gainLoot('bone', 1, e.x, e.z); }
+  { const r = Math.random(); if (e.elite) gainLoot('crystal', 2, e.x, e.z); else if (LV.n >= 2 && r < 0.11) gainLoot('crystal', 1, e.x, e.z); else if (e.type === 'horror' && r < 0.3) gainLoot('crystal', 1, e.x, e.z); else if (e.type === 'horror' && r < 0.4) gainLoot('gem', 1, e.x, e.z); else if (r < 0.07) gainLoot('bone', 1, e.x, e.z); }
   if (Math.random() < 0.07) { const m = prop('p_heart', 2.6); m.position.set(e.x, 0.5, e.z); scene.add(m); pickups.push({ kind: 'heart', x: e.x, z: e.z, y: 0.5, vx: 0, vz: 0, vy: 4, m, v: 0, t: 0 }); }
+  if (P.combo >= 10 && P.combo % 10 === 0) { banner('كومبو ' + P.combo + '!', 900); shake = Math.max(shake, 0.2); }
   if (P.combo >= 3 && P.combo % 3 === 0) ftext(P.x, 2.9, P.z, 'كومبو x' + (1 + Math.min(3, Math.floor(P.combo / 3) * 0.5)), '#7dffb0');
   playAnim(e, 'Death_A', true); sfx('kill'); sparkZ(e.x, e.z, 1, 0xe8e8e8, 10, 7);
 }
@@ -388,7 +406,7 @@ function hitBoss(dmg, crit) {
   if (!boss || boss.dead) return;
   boss.hp -= dmg; boss.hitT = 0.1; ftext(boss.x, 3.2, boss.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(boss.x, boss.z, 1.2, 0xb06bff, 4, 5); sfx('hit');
   if (boss.hp <= 0) {
-    boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
+    boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('crystal', 6, boss.x - 1, boss.z); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
     banner('هزمت الزعيم!', 2600); sfx('boss'); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
     if (boss.ring) { scene.remove(boss.ring); boss.ring = null; }
   }
@@ -589,7 +607,7 @@ function startPlay() {
   buildWeaponBar(); banner('المرحلة ' + curLevelNum + ' - ' + LV.th.name, 2000); if (LV.boss) toast('الزعيم هيظهر في النص', 2600);
   try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
 }
-let shopTab = 'w', shopMode = 'shop';
+let shopTab = 'w', shopMode = 'shop', armSlot = 'chest', forgeSel = -1;
 function openShop(from, mode) { shopFrom = from; shopMode = mode || 'shop'; shopTab = 'w'; state = 'shop'; inp.aim = false; inp.fire = false; inp.mx = inp.mz = 0; show('shop'); renderShop(); }
 function swatch(c) { const h = ('000000' + c.toString(16)).slice(-6); return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="84" height="56"><path d="M42 6 L70 16 V34 Q70 48 42 52 Q14 48 14 34 V16 Z" fill="#' + h + '" stroke="#fff" stroke-width="2"/></svg>'); }
 function renderShop() {
@@ -610,22 +628,22 @@ function renderShop() {
   }
   if (shopTab === 'w') WEAPONS.forEach((w, i) => {
     const own = save.owned.indexOf(i) >= 0, eq = save.eq === i || save.eq2 === i; if (eqm && !own) return;
-    const desc = 'ضرر ' + w.dmg + (w.pel > 1 ? ' x' + w.pel : '') + ' | ' + (1 / w.rate).toFixed(1) + ' طلقة/ث' + (w.pier ? ' | يخترق ' + w.pier : '');
+    const desc = 'ضرر ' + Math.round(w.dmg * (1 + 0.15 * wlv(i))) + (w.pel > 1 ? ' x' + w.pel : '') + ' | ' + (1 / w.rate).toFixed(1) + ' طلقة/ث' + (w.pier ? ' | يخترق ' + w.pier : '');
     if (eqm) {
-      const c = document.createElement('div'); c.className = 'card'; c.innerHTML = (thumbs[i] ? '<img src="' + thumbs[i] + '">' : '') + '<div class="t"><b>' + w.name + '</b><div>' + desc + '</div></div>';
+      const c = document.createElement('div'); c.className = 'card'; c.innerHTML = (thumbs[i] ? '<img src="' + thumbs[i] + '">' : '') + '<div class="t"><b>' + w.name + (wlv(i) ? ' +' + wlv(i) : '') + '</b><div>' + desc + '</div></div>';
       [['يمين', 'eq'], ['شمال', 'eq2']].forEach(([lb, key]) => {
         const b = document.createElement('button'); b.className = 'btn ' + (save[key] === i ? 'o' : 'g'); b.style.minWidth = '64px'; b.textContent = save[key] === i ? lb + ' ✓' : lb;
         b.addEventListener('click', () => { save[key] = i; doSave(); equipGun(); renderShop(); }); c.appendChild(b);
       });
       L.appendChild(c); return;
     }
-    card(thumbs[i], w.name, desc, eq ? 'مُجهّز' : own ? 'استخدم' : w.price + ' 💰', own ? 'g' : 'o', eq || (!own && save.coins < w.price), () => {
+    card(thumbs[i], w.name + (wlv(i) ? ' +' + wlv(i) : ''), desc, eq ? 'مُجهّز' : own ? 'استخدم' : w.price + ' 💰', own ? 'g' : 'o', eq || (!own && save.coins < w.price), () => {
       if (own) save.eq = i; else { save.coins -= w.price; save.owned.push(i); save.eq = i; sfx('buy'); } doSave(); equipGun(); renderShop();
     });
   });
   if (shopTab === 'b') {
     const sm = document.createElement('div'); sm.className = 'card';
-    sm.innerHTML = '<div class="t"><b>اللي لابسه دلوقتي</b><div>اليمين: ' + WEAPONS[save.eq].name + ' | الشمال: ' + (save.eq2 >= 0 ? WEAPONS[save.eq2].name : 'فاضية') + '</div><div>الدرع: ' + ARMORS[save.armEq].name + ' | الشكل: ' + SKINS[save.skin].name + '</div><div>عندك ' + save.owned.length + ' أسلحة و ' + save.arm.length + ' دروع</div></div>'; L.appendChild(sm);
+    sm.innerHTML = '<div class="t"><b>اللي لابسه دلوقتي</b><div>اليمين: ' + WEAPONS[save.eq].name + ' | الشمال: ' + (save.eq2 >= 0 ? WEAPONS[save.eq2].name : 'فاضية') + '</div><div>الخوذة: ' + HELMS[save.helmEq].name + ' | الصدر: ' + ARMORS[save.armEq].name + ' | الحذاء: ' + BOOTS[save.bootEq].name + '</div><div>الشكل: ' + SKINS[save.skin].name + '</div><div>عندك ' + save.owned.length + ' أسلحة و ' + save.arm.length + ' دروع</div></div>'; L.appendChild(sm);
     let tot = 0, any = false;
     for (const k of Object.keys(LOOT)) {
       const n = save.loot[k] || 0; if (!n) continue; any = true; tot += n * LOOT[k].price;
@@ -634,12 +652,28 @@ function renderShop() {
     if (any) card(null, 'بيع كل الغنائم', 'تاخد ' + tot + ' 💰', 'بيع الكل', 'g', false, () => { save.coins += tot; save.loot = {}; sfx('buy'); doSave(); renderShop(); });
     else { const h = document.createElement('div'); h.className = 'sub'; h.textContent = 'الحقيبة فاضية. الوحوش بتسيب غنايم: عظام، كريستال للنخبة، جواهر وغنيمة من الزعماء.'; L.appendChild(h); }
   }
-  if (shopTab === 'a') ARMORS.forEach((a, i) => {
-    const own = save.arm.indexOf(i) >= 0, eq = save.armEq === i; if (eqm && !own) return;
-    card(swatch(a.tint), a.name, a.desc, eq ? 'مُجهّز' : own ? 'البس' : a.price + ' 💰', own ? 'g' : 'o', eq || (!own && save.coins < a.price), () => {
-      if (own) save.armEq = i; else { save.coins -= a.price; save.arm.push(i); save.armEq = i; sfx('buy'); } doSave(); renderShop();
+  if (shopTab === 'a') {
+    const row = document.createElement('div'); row.className = 'tabs';
+    [['helm', 'الخوذة'], ['chest', 'الصدر'], ['boots', 'الحذاء']].forEach(([k, lb]) => { const b = document.createElement('button'); b.className = 'btn' + (armSlot === k ? ' act' : ''); b.textContent = lb; b.addEventListener('click', () => { armSlot = k; renderShop(); }); row.appendChild(b); });
+    L.appendChild(row);
+    const SL = { chest: [ARMORS, 'arm', 'armEq'], helm: [HELMS, 'helm', 'helmEq'], boots: [BOOTS, 'boot', 'bootEq'] }[armSlot];
+    SL[0].forEach((a, i) => {
+      const own = save[SL[1]].indexOf(i) >= 0, eq = save[SL[2]] === i; if (eqm && !own) return;
+      card(swatch(a.tint), a.name, a.desc, eq ? 'مُجهّز' : own ? 'البس' : a.price + ' 💰', own ? 'g' : 'o', eq || (!own && save.coins < a.price), () => {
+        if (own) save[SL[2]] = i; else { save.coins -= a.price; save[SL[1]].push(i); save[SL[2]] = i; sfx('buy'); } doSave(); applyLook(); renderShop();
+      });
     });
-  });
+  }
+  if (shopTab === 'f') {
+    if (forgeSel < 0 || save.owned.indexOf(forgeSel) < 0) forgeSel = save.eq;
+    const w = WEAPONS[forgeSel], lv = wlv(forgeSel), cry = save.loot.crystal || 0, need = lv + 1, cost = Math.round(150 * (lv + 1) * (1 + forgeSel * 0.12)), maxed = lv >= 10;
+    const top = document.createElement('div'); top.className = 'card'; top.style.flexWrap = 'wrap'; top.style.justifyContent = 'center';
+    top.innerHTML = '<div style="display:flex;align-items:center;gap:14px;width:100%;justify-content:center"><div style="text-align:center"><div style="width:96px;height:68px;border:2px dashed #7aa8ff;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3)">' + (thumbs[forgeSel] ? '<img src="' + thumbs[forgeSel] + '" style="width:90px;height:62px;object-fit:contain">' : '') + '</div><div style="font-size:12px;margin-top:3px">' + w.name + '</div></div><div style="font-size:26px">+</div><div style="text-align:center"><div style="width:96px;height:68px;border:2px dashed #7dd3ff;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3);font-size:34px">💎</div><div style="font-size:12px;margin-top:3px;color:' + (cry >= need ? '#7dffb0' : '#ff8a8a') + '">' + cry + ' / ' + (maxed ? '-' : need) + ' كريستال</div></div></div><div style="width:100%;text-align:center;margin-top:6px;font-size:15px"><b>+' + lv + '</b> ← <b>' + (maxed ? 'أقصى مستوى' : '+' + (lv + 1)) + '</b><div style="font-size:12px;opacity:.85">كل مستوى: +15% ضرر و +3% سرعة ضرب</div></div>';
+    const ub = document.createElement('button'); ub.className = 'btn o'; ub.style.marginTop = '8px'; ub.style.width = '100%'; ub.textContent = maxed ? 'مكتمل' : 'طوّر (' + need + ' 💎 + ' + cost + ' 💰)'; ub.disabled = maxed || cry < need || save.coins < cost;
+    ub.addEventListener('click', () => { save.loot.crystal = cry - need; save.coins -= cost; save.wlv[forgeSel] = lv + 1; sfx('win'); doSave(); renderShop(); toast(w.name + ' بقى +' + (lv + 1) + '!', 1400); });
+    top.appendChild(ub); L.appendChild(top);
+    WEAPONS.forEach((w2, i) => { if (save.owned.indexOf(i) < 0) return; card(thumbs[i], w2.name + (wlv(i) ? ' +' + wlv(i) : ''), 'ضرر ' + Math.round(w2.dmg * (1 + 0.15 * wlv(i))), forgeSel === i ? 'مختار' : 'اختار', forgeSel === i ? 'o' : 'g', forgeSel === i, () => { forgeSel = i; renderShop(); }); });
+  }
   if (shopTab === 'u' && !eqm) UPS.forEach(u => {
     const lv = upLv(u.k), maxed = lv >= u.max, cost = Math.round(u.base * Math.pow(u.mul, lv));
     card(null, u.name + ' (' + lv + '/' + u.max + ')', u.desc, maxed ? 'مكتمل' : cost + ' 💰', 'o', maxed || save.coins < cost, () => { save.coins -= cost; save.up[u.k] = lv + 1; sfx('buy'); doSave(); renderShop(); }, Math.round(lv / u.max * 100));
@@ -749,6 +783,7 @@ function step(dt) {
     if (state === 'play' && !P.wokeFx) { P.wokeFx = true; addRing(P.x, P.z, 0.5, 2.6, 0.7, 0x9ad7ff); sparkZ(P.x, P.z, 0.3, 0xb59a7a, 18, 7); }
     if (!P.dead) { if (wk > 0) { tx = -1.3 * wk * wk; ty = -0.9 * wk; } else if (P.hurtT > 0) tx = -0.45 * (P.hurtT / 0.3); else if (P.dashT > 0) tx = 0.6; }
     pl.model.rotation.x = tx; pl.model.position.y = ty;
+    if (pl.helm) { if (!pl.hhead && pl.model.children[0]) pl.hhead = pl.model.children[0].getObjectByName('Head') || -1; if (pl.hhead && pl.hhead !== -1) { pl.model.updateMatrixWorld(true); pl.hhead.getWorldPosition(tv); pl.helm.position.set(tv.x, tv.y + 0.12, tv.z); pl.helm.rotation.y = Math.atan2(P.fx, P.fz); pl.helm.visible = !P.dead; } else pl.helm.visible = false; }
     const hk = P.hurtT > 0 ? 1 : 0; if (pl.mats && pl.hk !== hk) { pl.hk = hk; for (const m of pl.mats) if (m.emissive) m.emissive.setRGB(hk ? 0.8 : 0, hk ? 0.08 : 0, hk ? 0.08 : 0); } }
   pl.root.visible = !(state === 'play' && P.inv > 0 && Math.floor(tAll * 14) % 2 === 0 && !P.dead);
   if (pl.guns) for (let s = 0; s < 2; s++) {
@@ -769,7 +804,7 @@ function step(dt) {
   for (const e of enemies) {
     if (e.mixer && Math.abs(e.x - P.x) < 30) e.mixer.update(anim ? dt : 0);
     e.g.position.set(e.x, e.dead ? -Math.max(0, e.deadT - 1.0) * 1.2 : -Math.max(0, e.rise) / 0.9 * 2.0, e.z); e.model.rotation.y = Math.atan2(e.fx, e.fz);
-    if (e.def.fbx) { if (e.dead) { e.model.rotation.x = -Math.min(1, e.deadT * 3) * 1.45; e.model.position.y = 0; } else { const mv = Math.hypot(e.x - (e.lx === undefined ? e.x : e.lx), e.z - (e.lz === undefined ? e.z : e.lz)) / Math.max(dt, 0.001) > 0.5 ? 1 : 0, ph = tAll * 9 + e.x * 3; e.lx = e.x; e.lz = e.z; e.model.position.y = Math.abs(Math.sin(ph)) * 0.14 * mv; e.model.rotation.z = Math.sin(ph) * 0.1 * mv; e.model.rotation.x = 0.1 * mv; } } e.model.scale.setScalar(1 + e.hitT * 1.5);
+    if (e.def.fbx) { if (e.dead) { e.model.rotation.x = -Math.min(1, e.deadT * 3) * 1.45; e.model.position.y = 0; } else { const mv = Math.hypot(e.x - (e.lx === undefined ? e.x : e.lx), e.z - (e.lz === undefined ? e.z : e.lz)) / Math.max(dt, 0.001) > 0.5 ? 1 : 0, ph = tAll * 9 + e.x * 3; e.lx = e.x; e.lz = e.z; e.model.position.y = Math.abs(Math.sin(ph)) * 0.14 * mv; e.model.rotation.z = Math.sin(ph) * 0.06 * mv; e.model.rotation.x = 0.1 * mv; if (e.limbs) { const sw = Math.sin(ph) * 0.85 * mv, idle = Math.sin(tAll * 2 + e.x) * 0.04; for (const l of e.limbs) { if (l.kind === 'leg') l.o.rotation.x = sw * l.side; else { l.o.rotation.z = (l.side > 0 ? -1.15 : 1.15) + idle; l.o.rotation.x = -sw * l.side * 0.6; } } } } } e.model.scale.setScalar(1 + e.hitT * 1.5);
     { const fl = e.dead ? 0 : (e.hitT > 0 ? 1 : (e.fuse > 0 && Math.sin(tAll * 40) > 0 ? 1 : 0)), key = fl + (e.elite ? 2 : 0); if (e.flash !== key) { e.flash = key; for (const m of e.mats) if (m.emissive) m.emissive.setRGB(fl ? 0.9 : (e.elite ? 0.25 : 0), fl ? 0.15 : (e.elite ? 0.18 : 0), fl ? 0.1 : 0); } }
     const show = !e.dead && e.hp < e.maxhp; e.bar.visible = show;
     if (show) { const k = Math.max(0, e.hp / e.maxhp); e.bar.fill.scale.x = 1.24 * k; e.bar.fill.position.x = -(1 - k) * 0.62; e.bar.position.set(e.x, 2.7 * e.sc, e.z); e.bar.quaternion.copy(camera.quaternion); }
@@ -826,7 +861,16 @@ async function loadFBX() {
         for (const o of meshes) { const nm = o.name.split('_').pop(); (groups[nm] = groups[nm] || []).push(o); }
         for (const nm of Object.keys(HCHAR)) {
           if (!groups[nm]) continue; const gr = new T.Group(), c = HCHAR[nm];
-          for (const o of groups[nm]) { o.frustumCulled = false; const col = new T.Color(c[0]); col.offsetHSL(0, 0, (((o.id * 37) % 11) - 5) * 0.012); o.material = new T.MeshStandardMaterial({ color: col, roughness: 0.9, metalness: 0.03 }); gr.attach(o); }
+          const lm = {};
+          for (const o of groups[nm]) {
+            o.frustumCulled = false; const col = new T.Color(c[0]); col.offsetHSL(0, 0, (((o.id * 37) % 11) - 5) * 0.012); o.material = new T.MeshStandardMaterial({ color: col, roughness: 0.9, metalness: 0.03 });
+            const kind = /_(Arm|ForeArm|Hand)_/.test(o.name) ? 'arm' : (/_(Thigh|Calf|Foot|Toe)/.test(o.name) ? 'leg' : null);
+            if (!kind) continue; const bb = new T.Box3().setFromObject(o), side = (bb.min.x + bb.max.x) / 2 > 0 ? 1 : -1, key = kind + side;
+            (lm[key] = lm[key] || { kind, side, meshes: [], box: new T.Box3() }).meshes.push(o); lm[key].box.union(bb);
+          }
+          const used = new Set(); for (const k of Object.keys(lm)) for (const o of lm[k].meshes) used.add(o);
+          for (const o of groups[nm]) if (!used.has(o)) gr.attach(o);
+          for (const k of Object.keys(lm)) { const L2 = lm[k], bx = L2.box, pv = new T.Vector3(L2.kind === 'leg' ? (bx.min.x + bx.max.x) / 2 : (L2.side > 0 ? bx.min.x : bx.max.x), L2.kind === 'leg' ? bx.max.y : (bx.min.y + bx.max.y) / 2, (bx.min.z + bx.max.z) / 2), pg = new T.Group(); pg.name = 'limb_' + L2.kind + '_' + L2.side; pg.position.copy(pv); gr.add(pg); gr.updateMatrixWorld(true); for (const o of L2.meshes) pg.attach(o); }
           FBXM['h_' + nm] = normFBX(gr, c[1]); HLIST.push('h_' + nm);
         }
       }
@@ -858,7 +902,7 @@ async function init() {
   try { await loadAll(); } catch (e) { showErr('init: ' + (e && e.message || e)); }
   $('bMute').textContent = save.mute ? '🔇' : '🔊'; $('loading').classList.add('hidden'); state = 'menu'; openMenu(); requestAnimationFrame(loop);
 }
-window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, setLevel: n => { curLevelNum = n; } };
+window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, showShop: (t, eq) => { shopTab = t; openShop('menu', eq ? 'equip' : 'shop'); }, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, setLevel: n => { curLevelNum = n; } };
 init();
 /* سحب يدوي للقوائم (احتياطي لو الويب فيو منع السكرول) */
 (function () {
