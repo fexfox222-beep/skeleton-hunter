@@ -224,7 +224,7 @@ function buildPlayer() {
     for (const k of ['idle', 'run', 'shoot', 'death']) { const gl = M['a_' + k]; if (gl) { const c = pickClip(gl); if (c) pl.acts[k] = pl.mixer.clipAction(c); } }
   } else { const b = new T.Mesh(boxGeo, new T.MeshLambertMaterial({ color: 0x3d7bff })); b.scale.set(0.7, 1.7, 0.5); b.position.y = 0.85; pl.model = new T.Group(); pl.model.add(b); pl.root.add(pl.model); }
   pl.root.add(mkShadow(1.0));
-  pl.helm = new T.Group(); scene.add(pl.helm); { const h = save.helmEq; if (h > 0) { const c = HELMS[h].tint, dome = new T.Mesh(new T.SphereGeometry(0.3, 14, 10, 0, PI * 2, 0, PI * 0.62), new T.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.6 })), crest = new T.Mesh(new T.BoxGeometry(0.06, 0.16, 0.36), new T.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.5 })); crest.position.set(0, 0.28, 0); dome.castShadow = true; pl.helm.add(dome); pl.helm.add(crest); } }
+  pl.helm = new T.Group(); scene.add(pl.helm); { const h = save.helmEq; if (h > 0) { const c = HELMS[h].tint, dome = new T.Mesh(new T.SphereGeometry(0.34, 14, 10, 0, PI * 2, 0, PI * 0.62), new T.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.6 })), crest = new T.Mesh(new T.BoxGeometry(0.06, 0.16, 0.36), new T.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.5 })); crest.position.set(0, 0.32, 0); dome.castShadow = true; pl.helm.add(dome); pl.helm.add(crest); } }
   pl.guns = [new T.Group(), new T.Group()]; pl.gun = pl.guns[0]; pl.mz = [1, 1]; scene.add(pl.guns[0]); scene.add(pl.guns[1]); scene.add(pl.root);
   if (!ringP) { ringP = mkRing(0x55ddff, 0.9); ringP.scale.setScalar(0.75); ringT = mkRing(0xff3355, 0.9); ringT.scale.setScalar(0.9); scene.add(ringP); scene.add(ringT); }
   if (!aimLine) { aimLine = new T.Mesh(aimGeo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, depthWrite: false })); aimLine.position.y = 0.07; scene.add(aimLine); }
@@ -783,7 +783,7 @@ function step(dt) {
     if (state === 'play' && !P.wokeFx) { P.wokeFx = true; addRing(P.x, P.z, 0.5, 2.6, 0.7, 0x9ad7ff); sparkZ(P.x, P.z, 0.3, 0xb59a7a, 18, 7); }
     if (!P.dead) { if (wk > 0) { tx = -1.3 * wk * wk; ty = -0.9 * wk; } else if (P.hurtT > 0) tx = -0.45 * (P.hurtT / 0.3); else if (P.dashT > 0) tx = 0.6; }
     pl.model.rotation.x = tx; pl.model.position.y = ty;
-    if (pl.helm) { if (!pl.hhead && pl.model.children[0]) pl.hhead = pl.model.children[0].getObjectByName('Head') || -1; if (pl.hhead && pl.hhead !== -1) { pl.model.updateMatrixWorld(true); pl.hhead.getWorldPosition(tv); pl.helm.position.set(tv.x, tv.y + 0.12, tv.z); pl.helm.rotation.y = Math.atan2(P.fx, P.fz); pl.helm.visible = !P.dead; } else pl.helm.visible = false; }
+    if (pl.helm) { if (!pl.hhead && pl.model.children[0]) pl.hhead = pl.model.children[0].getObjectByName('Head') || -1; if (pl.hhead && pl.hhead !== -1) { pl.model.updateMatrixWorld(true); pl.hhead.getWorldPosition(tv); pl.helm.position.set(tv.x, tv.y + 0.34, tv.z); pl.helm.rotation.y = Math.atan2(P.fx, P.fz); pl.helm.visible = !P.dead; } else pl.helm.visible = false; }
     const hk = P.hurtT > 0 ? 1 : 0; if (pl.mats && pl.hk !== hk) { pl.hk = hk; for (const m of pl.mats) if (m.emissive) m.emissive.setRGB(hk ? 0.8 : 0, hk ? 0.08 : 0, hk ? 0.08 : 0); } }
   pl.root.visible = !(state === 'play' && P.inv > 0 && Math.floor(tAll * 14) % 2 === 0 && !P.dead);
   if (pl.guns) for (let s = 0; s < 2; s++) {
@@ -902,7 +902,7 @@ async function init() {
   try { await loadAll(); } catch (e) { showErr('init: ' + (e && e.message || e)); }
   $('bMute').textContent = save.mute ? '🔇' : '🔊'; $('loading').classList.add('hidden'); state = 'menu'; openMenu(); requestAnimationFrame(loop);
 }
-window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, showShop: (t, eq) => { shopTab = t; openShop('menu', eq ? 'equip' : 'shop'); }, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, setLevel: n => { curLevelNum = n; } };
+window.__game = { genLevel, P, run, save, get state() { return state; }, get LV() { return LV; }, get enemies() { return enemies; }, get boss() { return boss; }, inp, step, startPlay, WEAPONS, winLevel, hitBoss, useNova, useDash, showShop: (t, eq) => { openShop('menu', eq ? 'equip' : 'shop'); shopTab = t; renderShop(); }, spawnEnemy, spawnBoss, get fbx() { return Object.keys(FBXM); }, setLevel: n => { curLevelNum = n; } };
 init();
 /* سحب يدوي للقوائم (احتياطي لو الويب فيو منع السكرول) */
 (function () {
