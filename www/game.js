@@ -138,7 +138,7 @@ function genLevel(n) {
   const R = rng(n * 7919 + 13);
   const boss = n % 3 === 0;
   const half = 24 + Math.min(10, n);
-  const total = Math.min(170, 22 + 8 * n), aliveCap = Math.min(34, 8 + 2 * n);
+  const total = Math.min(320, 40 + 14 * n), aliveCap = Math.min(40, 10 + 2 * n);
   const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 2) types.push('zombie'); if (n >= 4) types.push('zombie'); if (n >= 8) types.push('zombie'); if (n >= 4) types.push('horror'); if (n >= 7) types.push('horror');
   const obst = [], cnt = Math.min(34, 14 + n * 2);
   for (let i = 0, tries = 0; i < cnt && tries < 400; tries++) {
@@ -464,8 +464,8 @@ function useDash() {
 }
 
 /* ------------------------------------------------------------------ تحديث */
-const xpNeed = () => Math.round(45 * Math.pow(1.22, run.lvl - 1));
-function gainXp(v) {
+const xpNeed = () => Math.round(70 * Math.pow(1.3, run.lvl - 1));
+function gainXp(v) { v *= 0.4;
   run.xp += v;
   while (run.xp >= xpNeed()) { run.xp -= xpNeed(); run.lvl++; run.pend++; sfx('win'); addRing(P.x, P.z, 0.5, 4, 0.5, 0x7dffb0); ftext(P.x, 3.1, P.z, 'ترقية!', '#7dffb0'); }
 }
