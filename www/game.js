@@ -98,10 +98,10 @@ const BASE_RUN = 6.6, PR = 0.45;
 
 /* ------------------------------------------------------------------ الحفظ */
 const SAVE_KEY = 'skeleton_hunter_ahmed_v2';
-const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 4, mute: false, sk2: 1, aa: false, af: false, arm: [0], armEq: 0, eq2: -1, loot: {}, wlv: {}, helm: [0], helmEq: 0, boot: [0], bootEq: 0 });
+const DEF_SAVE = () => ({ coins: 0, best: 0, unlocked: 1, owned: [0], eq: 0, up: {}, skin: 4, mute: false, sk2: 1, aa: false, af: false, arm: [0], armEq: 0, eq2: -1, loot: {}, wlv: {}, helm: [0], helmEq: 0, boot: [0], bootEq: 0, st: {}, mis: null, ach: {}, endBest: 0 });
 let save = DEF_SAVE();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (e) {}
-if (!save.up) save.up = {}; if (save.eq2 === undefined) save.eq2 = -1; if (!save.sk2) { save.sk2 = 1; save.skin = 4; } if (!save.loot) save.loot = {}; if (!save.wlv) save.wlv = {}; if (!save.helm) save.helm = [0]; if (!save.helmEq) save.helmEq = 0; if (!save.boot) save.boot = [0]; if (!save.bootEq) save.bootEq = 0; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
+if (!save.up) save.up = {}; if (!save.st) save.st = {}; if (!save.ach) save.ach = {}; if (save.endBest === undefined) save.endBest = 0; if (save.eq2 === undefined) save.eq2 = -1; if (!save.sk2) { save.sk2 = 1; save.skin = 4; } if (!save.loot) save.loot = {}; if (!save.wlv) save.wlv = {}; if (!save.helm) save.helm = [0]; if (!save.helmEq) save.helmEq = 0; if (!save.boot) save.boot = [0]; if (!save.bootEq) save.bootEq = 0; if (!save.arm || !save.arm.length) save.arm = [0]; if (!save.armEq) save.armEq = 0; if (!save.owned || !save.owned.length) save.owned = [0];
 function doSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 const upLv = k => save.up[k] || 0;
 
@@ -446,9 +446,75 @@ function hurtPlayer(d, sx, sz) {
   ftext(P.x, 2.2, P.z, '-' + d, '#ff5470'); sparkZ(P.x, P.z, 1, 0xff3355, 8, 7); vfx('hit', P.x, 1.2, P.z, 2.0, 0xff4466, 22);
   if (P.hp <= 0) { P.hp = 0; die(); }
 }
+
+/* ---------------- المهام + الإنجازات + الصناديق + وضع البقاء ---------------- */
+let endless = false, endBase = 4, endWave = 0, endAcc = 0;
+const MPOOL = [
+  { k: 'kills', t: 'اقتل {n} وحش', n: 80 }, { k: 'spider', t: 'اقتل {n} عنكبوت', n: 15 }, { k: 'boss', t: 'اهزم {n} زعيم', n: 1 },
+  { k: 'win', t: 'اكسب {n} مراحل', n: 2 }, { k: 'coins', t: 'اجمع {n} فلوس', n: 400 }, { k: 'crit', t: 'وجّه {n} ضربة حرجة', n: 40 }, { k: 'endT', t: 'اصمد {n} ثانية في وضع البقاء', n: 120 },
+];
+const MREW = [['crystal', 3], ['coins', 300], ['key', 1], ['crystal', 2]];
+const ACHS = [
+  { id: 'k1', k: 'kills', n: 100, t: 'قاتل مبتدئ: اقتل 100 وحش', r: ['coins', 300] }, { id: 'k2', k: 'kills', n: 500, t: 'صائد محترف: اقتل 500 وحش', r: ['crystal', 6] },
+  { id: 'k3', k: 'kills', n: 2000, t: 'أسطورة: اقتل 2000 وحش', r: ['key', 3] }, { id: 's1', k: 'spider', n: 50, t: 'عدو العناكب: اقتل 50 عنكبوت', r: ['crystal', 4] },
+  { id: 'b1', k: 'boss', n: 1, t: 'قاتل الزعماء: اهزم زعيم', r: ['key', 1] }, { id: 'b2', k: 'boss', n: 5, t: 'اهزم 5 زعماء', r: ['crystal', 8] }, { id: 'b3', k: 'boss', n: 20, t: 'اهزم 20 زعيم', r: ['key', 5] },
+  { id: 'w1', k: 'win', n: 5, t: 'اكسب 5 مراحل', r: ['coins', 500] }, { id: 'w2', k: 'win', n: 20, t: 'اكسب 20 مرحلة', r: ['crystal', 10] },
+  { id: 'e1', k: 'endBest', n: 120, t: 'ابقَ حي دقيقتين في وضع البقاء', r: ['crystal', 5] }, { id: 'e2', k: 'endBest', n: 300, t: 'ابقَ حي 5 دقايق في وضع البقاء', r: ['key', 3] },
+  { id: 'c1', k: 'chests', n: 5, t: 'افتح 5 صناديق', r: ['coins', 800] },
+];
+function today() { try { return new Date().toLocaleDateString('en-CA'); } catch (e) { return String(Math.floor(Date.now() / 864e5)); } }
+function ensureMis() {
+  const d = today(); if (save.mis && save.mis.d === d) return;
+  let h = 0; for (const c of d) h = (h * 31 + c.charCodeAt(0)) >>> 0; const R = rng(h), pool = MPOOL.slice(), l = [];
+  while (l.length < 3) { const m = pool.splice(Math.floor(R() * pool.length), 1)[0], r = MREW[Math.floor(R() * MREW.length)]; l.push({ k: m.k, t: m.t, need: m.n, p: 0, r, c: false }); }
+  save.mis = { d, l }; doSave();
+}
+function giveR(r) { if (r[0] === 'coins') save.coins += r[1]; else save.loot[r[0]] = (save.loot[r[0]] || 0) + r[1]; doSave(); }
+const rTxt = r => (r[0] === 'coins' ? r[1] + ' فلوس' : r[1] + ' ' + LOOT[r[0]].name);
+function track(k, n) {
+  save.st[k] = (save.st[k] || 0) + n; ensureMis();
+  for (const m of save.mis.l) if (m.k === k && !m.c && m.p < m.need) { m.p = Math.min(m.need, m.p + n); if (m.p >= m.need) { toast('أنجزت مهمة! خدها من المهام', 2200); sfx('win'); } }
+}
+function openChest() {
+  if ((save.loot.key || 0) < 1) { sfx('deny'); toast('مفيش مفاتيح', 1200); return; }
+  save.loot.key--; save.st.chests = (save.st.chests || 0) + 1; const r = Math.random(); let txt;
+  if (r < 0.42) { const c = 400 + Math.floor(Math.random() * 900); save.coins += c; txt = c + ' فلوس'; }
+  else if (r < 0.72) { const c = 3 + Math.floor(Math.random() * 4); save.loot.crystal = (save.loot.crystal || 0) + c; txt = c + ' كريستال'; }
+  else if (r < 0.88) { const c = 1 + Math.floor(Math.random() * 2); save.loot.gem = (save.loot.gem || 0) + c; txt = c + ' جوهرة'; }
+  else {
+    const opts = []; HELMS.forEach((h, i) => { if (h.price > 0 && save.helm.indexOf(i) < 0) opts.push(['helm', i, h.name]); }); BOOTS.forEach((h, i) => { if (h.price > 0 && save.boot.indexOf(i) < 0) opts.push(['boot', i, h.name]); });
+    if (opts.length) { const o = opts[Math.floor(Math.random() * opts.length)]; save[o[0]].push(o[1]); txt = 'قطعة نادرة: ' + o[2] + '!'; } else { save.coins += 1500; txt = '1500 فلوس'; }
+  }
+  doSave(); sfx('win'); renderQuest('طلع من الصندوق: ' + txt);
+}
+let qMsg = '';
+function renderQuest(msg) {
+  if (msg !== undefined) qMsg = msg; ensureMis(); const L = $('qList'); L.innerHTML = '';
+  const row = (title, sub, btn, cls, fn, bar) => { const c = document.createElement('div'); c.style.cssText = 'background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px;margin:7px 0;text-align:right'; c.innerHTML = '<div style="font-weight:800;font-size:16px">' + title + '</div><div style="font-size:13px;opacity:.8;margin:3px 0">' + sub + '</div>' + (bar !== undefined ? '<div style="height:8px;background:rgba(255,255,255,.15);border-radius:6px;overflow:hidden;margin:5px 0"><div style="height:100%;width:' + Math.round(bar * 100) + '%;background:#7dffb0"></div></div>' : ''); if (btn) { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = btn; b.style.cssText = 'margin:6px 0 0;padding:9px;font-size:16px'; b.addEventListener('click', fn); c.appendChild(b); } L.appendChild(c); };
+  const h = t => { const d = document.createElement('h3'); d.textContent = t; d.style.cssText = 'margin:12px 0 2px;color:#ffd24d'; L.appendChild(d); };
+  if (qMsg) { const d = document.createElement('div'); d.textContent = qMsg; d.style.cssText = 'background:#1f9a4c;border-radius:12px;padding:10px;font-weight:800;margin:6px 0'; L.appendChild(d); }
+  h('صندوق الكنز'); row('مفاتيحك: ' + (save.loot.key || 0), 'المفاتيح بتيجي من الزعماء والمهام والإنجازات. جوه الصندوق فلوس أو كريستال أو جواهر أو قطعة نادرة', 'افتح صندوق', 'o', openChest);
+  h('مهام اليوم (بتتجدد كل يوم)');
+  for (const m of save.mis.l) { const done = m.p >= m.need; row(m.t.replace('{n}', m.need), 'التقدم ' + m.p + ' / ' + m.need + '  |  المكافأة: ' + rTxt(m.r), m.c ? 'اتاخدت' : (done ? 'خد المكافأة' : null), m.c ? 'd' : 'g', () => { if (m.c) return; m.c = true; giveR(m.r); sfx('buy'); renderQuest('خدت: ' + rTxt(m.r)); }, m.p / m.need); }
+  h('الإنجازات');
+  for (const a of ACHS) { const v = save.st[a.k] || 0, done = v >= a.n, got = save.ach[a.id]; row(a.t, 'التقدم ' + Math.min(v, a.n) + ' / ' + a.n + '  |  المكافأة: ' + rTxt(a.r), got ? 'اتاخدت' : (done ? 'خد المكافأة' : null), got ? 'd' : 'g', () => { if (save.ach[a.id]) return; save.ach[a.id] = 1; giveR(a.r); sfx('buy'); renderQuest('خدت: ' + rTxt(a.r)); }, Math.min(1, v / a.n)); }
+}
+function openQuest() { show('quest'); qMsg = ''; renderQuest(); }
+function startEndless() {
+  endless = true; endBase = Math.max(4, Math.min(save.unlocked, 12)); curLevelNum = endBase; startPlay();
+}
+function endlessTick(dt) {
+  endAcc += dt; if (endAcc >= 1) { endAcc -= 1; track('endT', 1); save.st.endBest = Math.max(save.st.endBest || 0, Math.floor(run.t)); }
+  const w = Math.floor(run.t / 40);
+  if (w !== endWave) {
+    endWave = w; LV.n = endBase + w; LV.types = genLevel(LV.n).types; LV.aliveCap = Math.min(46, 12 + w * 3);
+    banner('الموجة ' + (w + 1), 1600);
+    if (w > 0 && w % 3 === 0) { if (boss && boss.gone) boss = null; if (!boss) { spawnBoss(); } }
+  }
+}
 function die() {
   P.dead = true; if (!pl.ual) playAnim(pl, 'death', true); sfx('hurt'); vfx('bolt', P.x, 3.0, P.z, 8, 0xffffff, 12); vfx('fire', P.x, 1.6, P.z, 5.5, 0xff5470, 10); vfx('hit', P.x, 1.2, P.z, 3.5, 0xffffff, 14); shake = 0.6;
-  setTimeout(() => { if (state === 'play' && P.dead) { state = 'dead'; endRunSave(); $('overTxt').textContent = 'النقاط: ' + Math.floor(run.score) + '  |  فلوس المرحلة: ' + run.coins + '  |  قتلى: ' + run.kills; show('over'); hideHud(); } }, 1500);
+  setTimeout(() => { if (state === 'play' && P.dead) { state = 'dead'; endRunSave(); $('overTxt').textContent = (endless ? 'صمدت ' + Math.floor(run.t) + ' ثانية (أفضل: ' + (save.st.endBest || 0) + ')  |  ' : '') + 'النقاط: ' + Math.floor(run.score) + '  |  فلوس المرحلة: ' + run.coins + '  |  قتلى: ' + run.kills; show('over'); hideHud(); } }, 1500);
 }
 function hideHud() { for (const i of ['hud', 'touch', 'wbar', 'bossbar', 'mini', 'xpbar']) $(i).classList.add('hidden'); }
 function endRunSave() { if (run.score > save.best) save.best = Math.floor(run.score); doSave(); }
@@ -459,11 +525,11 @@ function addScore(p) { const mult = 1 + Math.min(3, Math.floor(P.combo / 3) * 0.
 function hitEnemy(e, dmg, dx, dz, crit) {
   if (e.dead) return;
   e.hp -= dmg; e.hitT = 0.12; { const hk = e.acts.Hit ? 'Hit' : (e.acts.Hit_A ? (Math.random() < 0.5 ? 'Hit_A' : 'Hit_B') : null); if (hk && e.acts[hk] && !e.dead && e.lockT <= 0 && e.hp > 0 && (crit || Math.random() < 0.18)) { playAnim(e, hk, true); e.lockT = 0.4; } } const l = Math.hypot(dx, dz) || 1; e.kx += dx / l * 3; e.kz += dz / l * 3;
-  ftext(e.x, 2.3, e.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(e.x, e.z, 1.1, crit ? 0xffe14d : 0xffffff, crit ? 8 : 4, 5); if (crit) vfx('hit', e.x, 1.3, e.z, 1.5, 0xffe14d, 24); sfx('hit');
+  ftext(e.x, 2.3, e.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(e.x, e.z, 1.1, crit ? 0xffe14d : 0xffffff, crit ? 8 : 4, 5); if (crit) { vfx('hit', e.x, 1.3, e.z, 1.5, 0xffe14d, 24); track('crit', 1); } sfx('hit');
   if (e.hp <= 0) killEnemy(e);
 }
 function killEnemy(e) {
-  e.dead = true; e.deadT = 0; vfx('hit', e.x, 1.0, e.z, e.elite ? 3.6 : 2.4, e.elite ? 0xffd24d : 0xffffff); if (e.elite || e.type === 'horror') vfx('bolt', e.x, 1.8, e.z, 3.2, 0x9fd0ff, 20); sparkZ(e.x, e.z, 1.0, e.elite ? 0xffd24d : 0xdfe6ff, 16, 8); addRing(e.x, e.z, 0.4, 2.2, 0.4, 0xffffff); P.combo++; P.comboT = 3; run.kills++; addScore(e.def.pts);
+  e.dead = true; e.deadT = 0; track('kills', 1); if (e.type === 'spider') track('spider', 1); vfx('hit', e.x, 1.0, e.z, e.elite ? 3.6 : 2.4, e.elite ? 0xffd24d : 0xffffff); if (e.elite || e.type === 'horror') vfx('bolt', e.x, 1.8, e.z, 3.2, 0x9fd0ff, 20); sparkZ(e.x, e.z, 1.0, e.elite ? 0xffd24d : 0xdfe6ff, 16, 8); addRing(e.x, e.z, 0.4, 2.2, 0.4, 0xffffff); P.combo++; P.comboT = 3; run.kills++; addScore(e.def.pts);
   const c = (e.def.coin + Math.floor(LV.n / 2)) * (e.elite ? 3 : 1), nc = Math.min(6, Math.ceil(c / 3)); dropCoins(e.x, e.z, nc, Math.max(1, Math.round(c / nc)));
   gainXp(e.def.pts * (e.elite ? 3 : 1)); if (pkv('vamp')) P.hp = Math.min(P.maxhp, P.hp + 2 * pkv('vamp'));
   if (Math.random() < (e.elite ? 0.55 : 0.045)) dropPowerup(e.x, e.z);
@@ -478,7 +544,7 @@ function hitBoss(dmg, crit) {
   boss.hp -= dmg; boss.hitT = 0.1; ftext(boss.x, 3.2, boss.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(boss.x, boss.z, 1.2, 0xb06bff, 4, 5); if (Math.random() < 0.5) vfx('hit', boss.x + (Math.random() - 0.5) * 2, 1.6, boss.z + (Math.random() - 0.5) * 2, 2.2, 0xcfa0ff, 24); sfx('hit');
   if (boss.hp <= 0) {
     boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('crystal', 6, boss.x - 1, boss.z); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
-    banner('هزمت الزعيم!', 2600); sfx('boss'); vfx('fire', boss.x, 2.2, boss.z, 11, 0xffffff, 8); vfx('bolt', boss.x, 4, boss.z, 12, 0xb06bff, 10); vfx('hit', boss.x + 1.5, 1.6, boss.z, 5, 0xffd24d, 12); vfx('fire', boss.x - 2, 1.6, boss.z + 1, 6, 0xb06bff, 9); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
+    banner('هزمت الزعيم!', 2600); track('boss', 1); gainLoot('key', 1, boss.x, boss.z + 1.5); sfx('boss'); vfx('fire', boss.x, 2.2, boss.z, 11, 0xffffff, 8); vfx('bolt', boss.x, 4, boss.z, 12, 0xb06bff, 10); vfx('hit', boss.x + 1.5, 1.6, boss.z, 5, 0xffd24d, 12); vfx('fire', boss.x - 2, 1.6, boss.z + 1, 6, 0xb06bff, 9); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
     if (boss.ring) { scene.remove(boss.ring); boss.ring = null; }
   }
 }
@@ -503,7 +569,7 @@ function gainXp(v) { v *= 0.4;
   run.xp += v;
   while (run.xp >= xpNeed()) { run.xp -= xpNeed(); run.lvl++; run.pend++; sfx('win'); vfx('heal', P.x, 1.7, P.z, 5, 0xffffff, 12); addRing(P.x, P.z, 0.5, 4, 0.5, 0x7dffb0); ftext(P.x, 3.1, P.z, 'ترقية!', '#7dffb0'); }
 }
-const LOOT = { bone: { name: 'عظمة', price: 6, css: '#e8e8e8' }, crystal: { name: 'كريستال', price: 45, css: '#7dd3ff' }, gem: { name: 'جوهرة', price: 160, css: '#ff7bd5' }, trophy: { name: 'غنيمة زعيم', price: 450, css: '#ffd24d' } };
+const LOOT = { bone: { name: 'عظمة', price: 6, css: '#e8e8e8' }, crystal: { name: 'كريستال', price: 45, css: '#7dd3ff' }, gem: { name: 'جوهرة', price: 160, css: '#ff7bd5' }, trophy: { name: 'غنيمة زعيم', price: 450, css: '#ffd24d' }, key: { name: 'مفتاح صندوق', price: 250, css: '#ffcf5a' } };
 function gainLoot(k, n, x, z) { save.loot[k] = (save.loot[k] || 0) + n; ftext(x, 2.4, z, '+' + n + ' ' + LOOT[k].name, LOOT[k].css); doSave(); }
 const PU = { rage: { name: 'ضرب سريع', col: 0xff9a3d, t: 8 }, shield: { name: 'درع الحماية', col: 0x55ddff, t: 6 }, dmg: { name: 'ضرر مضاعف', col: 0xff4d6d, t: 8 } };
 function dropPowerup(x, z) {
@@ -559,7 +625,7 @@ function updatePlayer(dt) {
     if (p.t > 0.5 && d < pr && d > 0.3) { p.x += dx / d * 12 * dt; p.z += dz / d * 12 * dt; }
     p.m.position.set(p.x, p.y + Math.sin(tAll * 4 + i) * 0.05, p.z); p.m.rotation.y = tAll * 3;
     if (p.t > 0.35 && d < 0.9) {
-      if (p.kind === 'coin') { save.coins += p.v; run.coins += p.v; run.score += 2; sfx('coin'); ftext(P.x, 2.4, P.z, '+' + p.v, '#ffd24d'); }
+      if (p.kind === 'coin') { save.coins += p.v; run.coins += p.v; track('coins', p.v); run.score += 2; sfx('coin'); ftext(P.x, 2.4, P.z, '+' + p.v, '#ffd24d'); }
       else if (p.kind === 'pu') { const u = PU[p.sub]; if (p.sub === 'rage') P.bRage = u.t; if (p.sub === 'shield') P.bShield = u.t; if (p.sub === 'dmg') P.bDmg = u.t; ftext(P.x, 2.8, P.z, u.name, '#fff'); sfx('buy'); vfx('heal', P.x, 1.5, P.z, 3.6, 0xffe08a, 14); }
       else { const add = Math.round(P.maxhp * 0.25); P.hp = Math.min(P.maxhp, P.hp + add); ftext(P.x, 2.4, P.z, '+' + add + ' صحة', '#7dffb0'); sfx('buy'); vfx('heal', P.x, 1.5, P.z, 4, 0xffffff, 14); }
       scene.remove(p.m); pickups.splice(i, 1);
@@ -630,7 +696,7 @@ function updateBullets(dt) {
   }
 }
 function winLevel() {
-  if (state !== 'play') return; state = 'win';
+  if (state !== 'play') return; state = 'win'; track('win', 1);
   const bonus = 40 + 20 * LV.n; save.coins += bonus; run.coins += bonus; run.score += 500 * LV.n + P.hp * 5;
   if (LV.n >= save.unlocked) save.unlocked = LV.n + 1; endRunSave(); sfx('win'); banner('انتصرت!', 1500);
   $('winTxt').textContent = 'النقاط: ' + Math.floor(run.score) + '  |  فلوس: ' + run.coins + ' (مكافأة +' + bonus + ')  |  قتلى: ' + run.kills;
@@ -650,7 +716,7 @@ let hudC = {};
 function setTxt(id, v) { if (hudC[id] !== v) { hudC[id] = v; $(id).textContent = v; } }
 function updateHUD(force) {
   if (force) hudC = {}; const left = LV ? Math.max(0, LV.total + (LV.boss ? 1 : 0) - run.kills) : 0;
-  setTxt('coinTxt', String(save.coins)); setTxt('lvTxt', 'المرحلة ' + (LV ? LV.n : 1) + (LV && LV.boss ? ' (زعيم)' : '') + ' | متبقي ' + left);
+  setTxt('coinTxt', String(save.coins)); setTxt('lvTxt', endless ? 'وضع البقاء | موجة ' + (endWave + 1) + ' | ' + Math.floor(run.t / 60) + ':' + String(Math.floor(run.t % 60)).padStart(2, '0') : 'المرحلة ' + (LV ? LV.n : 1) + (LV && LV.boss ? ' (زعيم)' : '') + ' | متبقي ' + left);
   setTxt('scTxt', 'النقاط ' + Math.floor(run.score) + (P.combo >= 3 ? '  x' + (1 + Math.min(3, Math.floor(P.combo / 3) * 0.5)) : ''));
   $('hpFill').style.width = (P.hp / P.maxhp * 100) + '%'; setTxt('hpTxt', Math.ceil(P.hp) + ' / ' + P.maxhp + '   |   Lv ' + run.lvl);
   setTxt('cdD', P.dashCd > 0 ? P.dashCd.toFixed(1) : ''); setTxt('cdN', P.novaCd > 0 ? Math.ceil(P.novaCd) + '' : '');
@@ -669,13 +735,13 @@ function drawMini() {
   mctx.fillStyle = '#ffd24d'; for (const p of pickups) if (p.kind === 'coin') mctx.fillRect(f(p.x), f(p.z), 2, 2);
   mctx.fillStyle = '#55ddff'; mctx.beginPath(); mctx.arc(f(P.x), f(P.z), 3.5, 0, 6.3); mctx.fill();
 }
-function show(id) { for (const s of ['menu', 'shop', 'pause', 'over', 'win', 'perk']) $(s).classList.toggle('hidden', s !== id); }
+function show(id) { for (const s of ['menu', 'shop', 'pause', 'over', 'win', 'perk', 'quest']) $(s).classList.toggle('hidden', s !== id); }
 function hideAll() { show('none'); }
-function openMenu() { state = 'menu'; show('menu'); hideHud(); curLevelNum = clamp(curLevelNum, 1, save.unlocked); refreshMenu(); buildLevel(curLevelNum); }
+function openMenu() { endless = false; state = 'menu'; show('menu'); hideHud(); curLevelNum = clamp(curLevelNum, 1, save.unlocked); refreshMenu(); buildLevel(curLevelNum); }
 function refreshMenu() { $('mCoins').textContent = save.coins; $('mBest').textContent = save.best; $('lvName').textContent = 'المرحلة ' + curLevelNum + (curLevelNum % 3 === 0 ? ' (زعيم)' : ''); $('lvPrev').disabled = curLevelNum <= 1; $('lvNext').disabled = curLevelNum >= save.unlocked; }
 function startPlay() {
   state = 'play'; buildLevel(curLevelNum); P.inv = 1.0; hideAll(); for (const i of ['hud', 'touch', 'wbar', 'mini', 'xpbar']) $(i).classList.remove('hidden'); startMusic();
-  buildWeaponBar(); banner('المرحلة ' + curLevelNum + ' - ' + LV.th.name, 2000); if (LV.boss) toast('الزعيم هيظهر في النص', 2600);
+  if (endless) { LV.total = 1e9; LV.boss = false; endWave = -1; endAcc = 0; buildWeaponBar(); banner('وضع البقاء!', 1800); toast('صمد أطول وقت ممكن', 2200); } else { buildWeaponBar(); banner('المرحلة ' + curLevelNum + ' - ' + LV.th.name, 2000); if (LV.boss) toast('الزعيم هيظهر في النص', 2600); }
   try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
 }
 let shopTab = 'w', shopMode = 'shop', armSlot = 'chest', forgeSel = -1;
@@ -807,7 +873,11 @@ $('bEquip').addEventListener('click', () => openShop('menu', 'equip'));
 $('pEquip').addEventListener('click', () => openShop('pause', 'equip'));
 $('oEquip').addEventListener('click', () => openShop('over', 'equip'));
 $('wEquip').addEventListener('click', () => openShop('win', 'equip'));
-$('bPlay').addEventListener('click', () => { sfx('buy'); startPlay(); });
+$('bPlay').addEventListener('click', () => { sfx('buy'); endless = false; startPlay(); });
+$('bEndless').addEventListener('click', () => { sfx('buy'); startEndless(); });
+$('bQuest').addEventListener('click', openQuest);
+$('qBack').addEventListener('click', () => { show('menu'); });
+setInterval(doSave, 5000);
 $('bShop').addEventListener('click', () => openShop('menu'));
 $('lvPrev').addEventListener('click', () => { curLevelNum = Math.max(1, curLevelNum - 1); refreshMenu(); buildLevel(curLevelNum); });
 $('lvNext').addEventListener('click', () => { curLevelNum = Math.min(save.unlocked, curLevelNum + 1); refreshMenu(); buildLevel(curLevelNum); });
@@ -820,7 +890,7 @@ $('pMenu').addEventListener('click', openMenu);
 $('oRetry').addEventListener('click', startPlay);
 $('oShop').addEventListener('click', () => openShop('over'));
 $('oMenu').addEventListener('click', openMenu);
-$('wNext').addEventListener('click', () => { curLevelNum = LV.n + 1; startPlay(); });
+$('wNext').addEventListener('click', () => { endless = false; curLevelNum = LV.n + 1; startPlay(); });
 $('wShop').addEventListener('click', () => openShop('win'));
 $('wMenu').addEventListener('click', () => { curLevelNum = Math.min(LV.n + 1, save.unlocked); openMenu(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
@@ -836,15 +906,15 @@ function step(dt) {
   flash = Math.max(0, flash - dt * 2.5); $('dmgflash').style.opacity = flash;
   const active = state === 'play', anim = active || state === 'menu' || state === 'dead' || state === 'win';
   if (active) {
-    run.t += dt; updatePlayer(dt);
+    run.t += dt; if (endless) endlessTick(dt); updatePlayer(dt);
     spawnT -= dt; const alive = enemies.filter(e => !e.dead).length;
     if (spawnT <= 0 && run.spawned < LV.total && alive < LV.aliveCap) { spawnEnemy(false); spawnT = Math.max(0.35, 1.1 - LV.n * 0.05); }
-    if (LV.boss && !boss && run.spawned >= LV.total * 0.6) spawnBoss();
+    if (!endless && LV.boss && !boss && run.spawned >= LV.total * 0.6) spawnBoss();
     for (const e of enemies) updateEnemy(e, dt); enemies = enemies.filter(e => !e.gone);
     updateBoss(dt); updateBullets(dt); updateHUD(false);
     updVfx(dt);
     for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const k = Math.min(1, r.t / r.dur); r.m.scale.setScalar(lerp(r.r0, r.r1, k)); r.m.material.opacity = 0.8 * (1 - k); if (k >= 1) { scene.remove(r.m); rings.splice(i, 1); } }
-    if (!P.dead && run.spawned >= LV.total && enemies.every(e => e.dead) && (!LV.boss || (boss && boss.dead))) winLevel();
+    if (!endless && !P.dead && run.spawned >= LV.total && enemies.every(e => e.dead) && (!LV.boss || (boss && boss.dead))) winLevel();
     if (run.pend > 0 && state === 'play' && !P.dead) openPerk();
   } else if (state === 'menu') { for (const e of enemies) { e.fx = Math.sin(tAll + e.x); e.fz = Math.cos(tAll + e.z); } }
   const moving = Math.hypot(P.vx, P.vz) > 0.8;
