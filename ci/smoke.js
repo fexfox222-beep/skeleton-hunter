@@ -28,7 +28,7 @@ const fs = require('fs'), path = require('path');
     await pg.screenshot({ path: path.join(outDir, '4-play-lv' + lv + '.png') });
     log.push('lv' + lv + ' kills=' + (await pg.evaluate(() => window.__game.run.kills)) + ' boss=' + (await pg.evaluate(() => !!window.__game.boss)));
   }
-  await pg.evaluate(() => { const g = window.__game; g.setLevel(6); g.startPlay(); g.spawnBoss(); g.boss.x = g.P.x + 4; g.boss.z = g.P.z - 9; for (let i = 0; i < 9; i++) g.spawnEnemy(false, 'horror'); });
+  await pg.evaluate(() => { const g = window.__game; g.setLevel(6); g.startPlay(); g.spawnBoss(); g.boss.x = g.P.x + 4; g.boss.z = g.P.z - 9; for (let i = 0; i < 4; i++) g.spawnEnemy(false, 'horror'); for (let i = 0; i < 6; i++) g.spawnEnemy(false, 'zombie'); });
   for (let k = 0; k < 3; k++) { await pg.evaluate(() => { const g = window.__game; for (let j = 0; j < 40; j++) { g.P.hp = g.P.maxhp; g.step(1 / 60); } }); await pg.waitForTimeout(200); }
   await pg.screenshot({ path: path.join(outDir, '6-boss.png') });
   log.push('EN ' + (await pg.evaluate(() => window.__game.enemies.slice(0, 6).map(e => [e.fbxKey, e.dead, +e.rise.toFixed(2), +e.hp.toFixed(0), +(e.model.rotation.x).toFixed(2), +e.g.position.y.toFixed(2), (e.limbs || []).length].join(',')).join(' | '))));

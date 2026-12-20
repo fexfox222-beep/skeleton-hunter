@@ -81,6 +81,7 @@ const ETYPES = {
   rogue:   { model: 'Rogue',   hp: 22, spd: 4.9, dmg: 12, coin: 6,  pts: 15, r: 0.5,  sc: 0.95, move: 'Running_A' },
   warrior: { model: 'Warrior', hp: 95, spd: 2.5, dmg: 20, coin: 12, pts: 30, r: 0.7,  sc: 1.15, move: 'Walking_B' },
   bomber:  { model: 'Minion',  hp: 20, spd: 4.3, dmg: 30, coin: 8,  pts: 20, r: 0.5,  sc: 0.95, move: 'Running_A', bomber: true, tint: 0xff6a3d },
+  zombie:  { ual: true, hp: 70, spd: 2.3, dmg: 16, coin: 8, pts: 20, r: 0.55, sc: 1.05, move: 'Walking_A', tint: 0x86b872 },
   horror:  { fbx: 'horror', hp: 150, spd: 3.1, dmg: 26, coin: 18, pts: 45, r: 0.75, sc: 1.0, move: null },
   mage:    { model: 'Mage',    hp: 30, spd: 2.0, dmg: 14, coin: 10, pts: 25, r: 0.5,  sc: 0.95, move: 'Walking_C', ranged: true },
 };
@@ -135,7 +136,7 @@ function genLevel(n) {
   const boss = n % 3 === 0;
   const half = 24 + Math.min(10, n);
   const total = Math.min(170, 22 + 8 * n), aliveCap = Math.min(34, 8 + 2 * n);
-  const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 4) types.push('horror'); if (n >= 7) types.push('horror');
+  const types = ['minion']; if (n >= 2) types.push('rogue', 'mage'); if (n >= 3) types.push('warrior', 'bomber'); if (n >= 5) types.push('warrior', 'rogue', 'mage'); if (n >= 2) types.push('zombie'); if (n >= 4) types.push('zombie'); if (n >= 8) types.push('zombie'); if (n >= 4) types.push('horror'); if (n >= 7) types.push('horror');
   const obst = [], cnt = Math.min(34, 14 + n * 2);
   for (let i = 0, tries = 0; i < cnt && tries < 400; tries++) {
     const x = (R() * 2 - 1) * (half - 3), z = (R() * 2 - 1) * (half - 3), rock = R() < 0.3, r = rock ? 0.75 : 0.9;
@@ -301,7 +302,16 @@ function spawnEnemy(menuMode, force) {
   const e = { type, def, elite, sc: def.sc * eK, fuse: 0, flash: -1, mats: [], x, z, vx: 0, vz: 0, kx: 0, kz: 0, r: def.r * eK, hp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), maxhp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), spd: def.spd * spf * (0.9 + Math.random() * 0.2), dmg: Math.round(def.dmg * dmf * (elite ? 1.3 : 1)), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, shootCd: 1 + Math.random() * 2, acts: {}, cur: '', lockT: 0, rise: menuMode ? 0 : 0.9, g: new T.Group(), bar: makeBar(), mixer: null, strafe: Math.random() < 0.5 ? 1 : -1 };
   const hk = def.fbx === 'horror' ? HLIST[Math.floor(Math.random() * HLIST.length)] : null; e.fbxKey = hk;
   const base = M['sk_' + def.model], fb = def.fbx && FBXM[hk || def.fbx];
-  if (fb) {
+  if (def.ual && M.ual) {
+    const model = T.SkeletonUtils.clone(M.ual.scene); model.scale.setScalar(def.sc * eK);
+    model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = o.material.clone(); o.material.color.setHex(elite ? 0xffd24d : def.tint); o.material.map = null; e.mats.push(o.material); } });
+    e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model); e.mixer = new T.AnimationMixer(model);
+    const act = n => CL[n] ? e.mixer.clipAction(CL[n]) : null, walk = act('Zombie_Walk_Fwd_Loop'), idle = act('Zombie_Idle_Loop'), scr = act('Zombie_Scratch'), hit = act('Hit_Knockback');
+    if (walk) walk.timeScale = clamp(e.spd / 2.2, 0.8, 2.2); if (scr) scr.timeScale = 2.2; if (hit) hit.timeScale = 1.8;
+    Object.assign(e.acts, { Walking_A: walk, Walking_B: walk, Walking_C: walk, Running_A: walk, Idle_A: idle, Idle_B: idle, Throw: scr, Hit: hit });
+    for (const k of Object.keys(e.acts)) if (!e.acts[k]) delete e.acts[k];
+    e.mixer.update(Math.random() * 2);
+  } else if (fb) {
     const model = T.SkeletonUtils.clone(fb); model.scale.setScalar(def.sc * eK); model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); for (const m of (Array.isArray(o.material) ? o.material : [o.material])) e.mats.push(m); } });
     e.model = new T.Group(); e.model.rotation.order = 'YXZ'; e.model.add(model); e.g.add(e.model); e.limbs = []; model.traverse(o => { if (o.name && o.name.indexOf('limb_') === 0) { const p = o.name.split('_'); e.limbs.push({ o, kind: p[1], side: +p[2] }); } });
   } else if (base) {
@@ -387,7 +397,7 @@ function dropCoins(x, z, n, value) {
 function addScore(p) { const mult = 1 + Math.min(3, Math.floor(P.combo / 3) * 0.5); run.score += Math.round(p * mult * (1 + 0.1 * (LV.n - 1))); }
 function hitEnemy(e, dmg, dx, dz, crit) {
   if (e.dead) return;
-  e.hp -= dmg; e.hitT = 0.12; const l = Math.hypot(dx, dz) || 1; e.kx += dx / l * 3; e.kz += dz / l * 3;
+  e.hp -= dmg; e.hitT = 0.12; if (e.def.ual && e.acts.Hit && !e.dead && e.lockT <= 0 && e.hp > 0 && (crit || Math.random() < 0.18)) { playAnim(e, 'Hit', true); e.lockT = 0.4; } const l = Math.hypot(dx, dz) || 1; e.kx += dx / l * 3; e.kz += dz / l * 3;
   ftext(e.x, 2.3, e.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(e.x, e.z, 1.1, crit ? 0xffe14d : 0xffffff, crit ? 8 : 4, 5); sfx('hit');
   if (e.hp <= 0) killEnemy(e);
 }
@@ -519,7 +529,7 @@ function updateEnemy(e, dt) {
   if (e.def.bomber) {
     if (e.fuse <= 0 && dist < 2.6 && !P.dead) e.fuse = 0.7;
     if (e.fuse > 0) { e.fuse -= dt; if (e.fuse <= 0) { addRing(e.x, e.z, 0.5, 3.3, 0.3, 0xff7a2a); sparkZ(e.x, e.z, 0.8, 0xff9a3d, 20, 10); shake = Math.max(shake, 0.3); sfx('nova'); if (!P.dead && Math.hypot(P.x - e.x, P.z - e.z) < 3.3 + PR) hurtPlayer(e.dmg, e.x, e.z); e.hp = 0; killEnemy(e); return; } }
-  } else if (!P.dead && e.atkCd <= 0 && dist < e.r + PR + 0.25) { e.atkCd = 0.9; hurtPlayer(e.dmg, e.x, e.z); }
+  } else if (!P.dead && e.atkCd <= 0 && dist < e.r + PR + 0.25) { e.atkCd = 0.9; hurtPlayer(e.dmg, e.x, e.z); if (e.def.ual && e.acts.Throw) { playAnim(e, 'Throw', true); e.lockT = 0.45; } }
 }
 function updateBoss(dt) {
   const b = boss; if (!b) return;
@@ -804,7 +814,7 @@ function step(dt) {
   for (const e of enemies) {
     if (e.mixer && Math.abs(e.x - P.x) < 30) e.mixer.update(anim ? dt : 0);
     e.g.position.set(e.x, e.dead ? -Math.max(0, e.deadT - 1.0) * 1.2 : -Math.max(0, e.rise) / 0.9 * 2.0, e.z); e.model.rotation.y = Math.atan2(e.fx, e.fz);
-    if (e.def.fbx) { if (e.dead) { e.model.rotation.x = -Math.min(1, e.deadT * 3) * 1.45; e.model.position.y = 0; } else { const mv = Math.hypot(e.x - (e.lx === undefined ? e.x : e.lx), e.z - (e.lz === undefined ? e.z : e.lz)) / Math.max(dt, 0.001) > 0.5 ? 1 : 0, ph = tAll * 9 + e.x * 3; e.lx = e.x; e.lz = e.z; e.model.position.y = Math.abs(Math.sin(ph)) * 0.14 * mv; e.model.rotation.z = Math.sin(ph) * 0.06 * mv; e.model.rotation.x = 0.1 * mv; if (e.limbs) { const sw = Math.sin(ph) * 0.85 * mv, idle = Math.sin(tAll * 2 + e.x) * 0.04; for (const l of e.limbs) { if (l.kind === 'leg') l.o.rotation.x = sw * l.side; else { l.o.rotation.z = (l.side > 0 ? -1.15 : 1.15) + idle; l.o.rotation.x = -sw * l.side * 0.6; } } } } } e.model.scale.setScalar(1 + e.hitT * 1.5);
+    if (e.def.fbx || e.def.ual) { if (e.dead) { e.model.rotation.x = -Math.min(1, e.deadT * 3) * 1.45; e.model.position.y = 0; } else if (e.def.fbx) { const mv = Math.hypot(e.x - (e.lx === undefined ? e.x : e.lx), e.z - (e.lz === undefined ? e.z : e.lz)) / Math.max(dt, 0.001) > 0.5 ? 1 : 0, ph = tAll * 9 + e.x * 3; e.lx = e.x; e.lz = e.z; e.model.position.y = Math.abs(Math.sin(ph)) * 0.14 * mv; e.model.rotation.z = Math.sin(ph) * 0.06 * mv; e.model.rotation.x = 0.1 * mv; if (e.limbs) { const sw = Math.sin(ph) * 0.85 * mv, idle = Math.sin(tAll * 2 + e.x) * 0.04; for (const l of e.limbs) { if (l.kind === 'leg') l.o.rotation.x = sw * l.side; else { l.o.rotation.z = (l.side > 0 ? -1.15 : 1.15) + idle; l.o.rotation.x = -sw * l.side * 0.6; } } } } } e.model.scale.setScalar(1 + e.hitT * 1.5);
     { const fl = e.dead ? 0 : (e.hitT > 0 ? 1 : (e.fuse > 0 && Math.sin(tAll * 40) > 0 ? 1 : 0)), key = fl + (e.elite ? 2 : 0); if (e.flash !== key) { e.flash = key; for (const m of e.mats) if (m.emissive) m.emissive.setRGB(fl ? 0.9 : (e.elite ? 0.25 : 0), fl ? 0.15 : (e.elite ? 0.18 : 0), fl ? 0.1 : 0); } }
     const show = !e.dead && e.hp < e.maxhp; e.bar.visible = show;
     if (show) { const k = Math.max(0, e.hp / e.maxhp); e.bar.fill.scale.x = 1.24 * k; e.bar.fill.position.x = -(1 - k) * 0.62; e.bar.position.set(e.x, 2.7 * e.sc, e.z); e.bar.quaternion.copy(camera.quaternion); }
@@ -880,13 +890,13 @@ async function loadFBX() {
 /* ------------------------------------------------------------------ التحميل */
 async function loadAll() {
   const keys = ['char', 'a_idle', 'a_run', 'a_shoot', 'a_death', 'sk_Minion', 'sk_Warrior', 'sk_Rogue', 'sk_Mage', 'kk_gen', 'kk_move']
-    .concat(WEAPONS.map(w => 'bl_' + w.k)).concat(['block-grass-large', 'block-snow-large', 'coin-gold', 'heart', 'tree-pine', 'tree', 'tree-pine-snow', 'rocks', 'flowers'].map(k => 'p_' + k));
+    .concat(['ual']).concat(WEAPONS.map(w => 'bl_' + w.k)).concat(['block-grass-large', 'block-snow-large', 'coin-gold', 'heart', 'tree-pine', 'tree', 'tree-pine-snow', 'rocks', 'flowers'].map(k => 'p_' + k));
   let done = 0;
   for (const k of keys) {
     try { if (!ASSETS[k]) throw new Error('missing ' + k); M[k] = await parseGLB(k); } catch (e) { showErr('load ' + k + ': ' + (e && e.message || e)); }
     done++; $('lfill').style.width = (done / (keys.length + 3) * 100) + '%'; if (done % 4 === 0) await new Promise(r => setTimeout(r, 0));
   }
-  for (const g of ['kk_gen', 'kk_move']) if (M[g]) for (const a of M[g].animations) CL[a.name] = a;
+  for (const g of ['kk_gen', 'kk_move', 'ual']) if (M[g]) for (const a of M[g].animations) CL[a.name] = a;
   await loadFBX();
   await Promise.all(Object.keys(window.LASERS || {}).map(id => new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + LASERS[id][0], t => { t.encoding = T.sRGBEncoding; LZ_TEX[id] = { t, a: LASERS[id][1] }; res(); }, undefined, () => res()); } catch (e) { res(); } })));
   await Promise.all(SKINS.map((s, i) => new Promise(res => { try { new T.TextureLoader().load('data:image/png;base64,' + ASSETS['skin_' + s.k], t => { t.flipY = false; t.encoding = T.sRGBEncoding; SKIN_TEX[i] = t; res(); }, undefined, () => res()); } catch (e) { res(); } })));
