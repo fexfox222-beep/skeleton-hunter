@@ -359,8 +359,8 @@ function spawnEnemy(menuMode, force) {
   const n = LV.n, half = LV.half; let x, z, tries = 0;
   do { const a = Math.random() * PI * 2, d = menuMode ? 5 + Math.random() * 8 : 15 + Math.random() * 9; x = clamp(P.x + Math.cos(a) * d, -half + 1.5, half - 1.5); z = clamp(P.z + Math.sin(a) * d, -half + 1.5, half - 1.5); tries++; } while (tries < 20 && (Math.hypot(x - P.x, z - P.z) < (menuMode ? 4 : 12) || LV.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 1)));
   let type = force || LV.types[Math.floor(Math.random() * LV.types.length)]; if (ETYPES[type].spider && !FBXM.spider) type = 'rogue';  if (ETYPES[type].fbx && (ETYPES[type].fbx === 'horror' ? !HLIST.length : !FBXM[ETYPES[type].fbx])) type = 'warrior'; const def = ETYPES[type], elite = !def.bomber && n >= 3 && Math.random() < Math.min(0.22, 0.06 + 0.02 * n), eK = elite ? 1.3 : 1;
-  const hpf = 1 + 0.2 * (n - 1), spf = Math.min(1.55, 1 + 0.04 * (n - 1)), dmf = 1 + 0.12 * (n - 1);
-  const e = { type, def, elite, sc: def.sc * eK, fuse: 0, flash: -1, mats: [], x, z, vx: 0, vz: 0, kx: 0, kz: 0, r: def.r * eK, hp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), maxhp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), spd: def.spd * spf * (0.9 + Math.random() * 0.2), dmg: Math.round(def.dmg * dmf * (elite ? 1.3 : 1)), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, shootCd: 1 + Math.random() * 2, acts: {}, cur: '', lockT: 0, rise: menuMode ? 0 : 0.9, g: new T.Group(), bar: makeBar(), mixer: null, strafe: Math.random() < 0.5 ? 1 : -1 };
+  const tier = Math.floor((n - 1) / 10), hpf = (1 + 0.2 * (n - 1)) * (1 + 0.25 * tier), spf = Math.min(1.55, 1 + 0.04 * (n - 1)), dmf = 1 + 0.12 * (n - 1);
+  const e = { armor: armorOf(n) + (elite ? 0.1 : 0), type, def, elite, sc: def.sc * eK, fuse: 0, flash: -1, mats: [], x, z, vx: 0, vz: 0, kx: 0, kz: 0, r: def.r * eK, hp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), maxhp: Math.round(def.hp * hpf * (elite ? 2.5 : 1)), spd: def.spd * spf * (0.9 + Math.random() * 0.2), dmg: Math.round(def.dmg * dmf * (elite ? 1.3 : 1)), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, shootCd: 1 + Math.random() * 2, acts: {}, cur: '', lockT: 0, rise: menuMode ? 0 : 0.9, g: new T.Group(), bar: makeBar(), mixer: null, strafe: Math.random() < 0.5 ? 1 : -1 };
   const hk = def.fbx === 'horror' ? HLIST[Math.floor(Math.random() * HLIST.length)] : null; e.fbxKey = hk;
   const base = M['sk_' + def.model], fb = def.fbx && FBXM[hk || def.fbx];
   if (def.ual && M.ual) {
@@ -554,8 +554,9 @@ function dropCoins(x, z, n, value) {
   for (let i = 0; i < n; i++) { const m = prop('p_coin-gold', 2.0); m.position.set(x, 0.5, z); scene.add(m); const a = Math.random() * 6.28, sp = 2 + Math.random() * 3; pickups.push({ kind: 'coin', x, z, y: 0.6, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 5 + Math.random() * 3, m, v: value, t: 0 }); }
 }
 function addScore(p) { const mult = 1 + Math.min(3, Math.floor(P.combo / 3) * 0.5); run.score += Math.round(p * mult * (1 + 0.1 * (LV.n - 1))); }
+function armorOf(n) { return Math.min(0.65, 0.015 * (n - 1) + 0.05 * Math.floor((n - 1) / 10)); }
 function hitEnemy(e, dmg, dx, dz, crit) {
-  if (e.dead) return;
+  if (e.dead) return; dmg *= 1 - (e.armor || 0);
   e.hp -= dmg; e.hitT = 0.12; { const hk = e.acts.Hit ? 'Hit' : (e.acts.Hit_A ? (Math.random() < 0.5 ? 'Hit_A' : 'Hit_B') : null); if (hk && e.acts[hk] && !e.dead && e.lockT <= 0 && e.hp > 0 && (crit || Math.random() < 0.18)) { playAnim(e, hk, true); e.lockT = 0.4; } } const l = Math.hypot(dx, dz) || 1; e.kx += dx / l * 3; e.kz += dz / l * 3;
   ftext(e.x, 2.3, e.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(e.x, e.z, 1.1, crit ? 0xffe14d : 0xffffff, crit ? 8 : 4, 5); if (crit) { vfx('hit', e.x, 1.3, e.z, 1.5, 0xffe14d, 24); track('crit', 1); } sfx('hit');
   if (e.hp <= 0) killEnemy(e);
@@ -572,7 +573,7 @@ function killEnemy(e) {
   playAnim(e, e.acts.Death_B && Math.random() < 0.5 ? 'Death_B' : 'Death_A', true); sfx('kill'); sparkZ(e.x, e.z, 1, 0xe8e8e8, 10, 7);
 }
 function hitBoss(dmg, crit) {
-  if (!boss || boss.dead) return;
+  if (!boss || boss.dead) return; dmg *= 1 - armorOf(LV.n) * 0.7;
   boss.hp -= dmg; boss.hitT = 0.1; ftext(boss.x, 3.2, boss.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(boss.x, boss.z, 1.2, 0xb06bff, 4, 5); if (Math.random() < 0.5) vfx('hit', boss.x + (Math.random() - 0.5) * 2, 1.6, boss.z + (Math.random() - 0.5) * 2, 2.2, 0xcfa0ff, 24); sfx('hit');
   if (boss.hp <= 0) {
     boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('crystal', 6, boss.x - 1, boss.z); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
@@ -796,7 +797,7 @@ function openMenu() { endless = false; state = 'menu'; show('menu'); hideHud(); 
 function refreshMenu() { $('mCoins').textContent = save.coins; $('mBest').textContent = save.best; $('lvName').textContent = 'المرحلة ' + curLevelNum + (curLevelNum % 3 === 0 ? ' (زعيم)' : ''); $('lvPrev').disabled = curLevelNum <= 1; $('lvNext').disabled = curLevelNum >= save.unlocked; }
 function startPlay() {
   state = 'play'; buildLevel(curLevelNum); P.inv = 1.0; hideAll(); for (const i of ['hud', 'touch', 'wbar', 'mini', 'xpbar']) $(i).classList.remove('hidden'); startMusic();
-  if (endless) { LV.total = 1e9; LV.boss = false; endWave = -1; endAcc = 0; buildWeaponBar(); banner('وضع البقاء!', 1800); toast('صمد أطول وقت ممكن', 2200); } else { buildWeaponBar(); banner('المرحلة ' + curLevelNum + ' - ' + LV.th.name, 2000); if (LV.boss) toast('الزعيم هيظهر في النص', 2600); }
+  if (endless) { LV.total = 1e9; LV.boss = false; endWave = -1; endAcc = 0; buildWeaponBar(); banner('وضع البقاء!', 1800); toast('صمد أطول وقت ممكن', 2200); } else { buildWeaponBar(); banner('المرحلة ' + curLevelNum + ' - ' + LV.th.name, 2000); toast(LV.boss ? 'الزعيم هيظهر في النص | درع الوحوش ' + Math.round(armorOf(LV.n) * 100) + '%' : 'درع الوحوش ' + Math.round(armorOf(LV.n) * 100) + '% | صحتهم ' + Math.round((1 + 0.2 * (LV.n - 1)) * (1 + 0.25 * Math.floor((LV.n - 1) / 10)) * 100) + '%', 3200); }
   try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
 }
 let shopTab = 'w', shopMode = 'shop', armSlot = 'chest', forgeSel = -1;
