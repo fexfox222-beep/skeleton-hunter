@@ -39,6 +39,7 @@ const fs = require('fs'), path = require('path');
   log.push('spclips=' + (await pg.evaluate(() => JSON.stringify(window.__game.fbx))));
   await pg.evaluate(() => { const g = window.__game; g.useNova(); for (const e of g.enemies.slice(0, 3)) { e.hp = 1; } for (let j = 0; j < 6; j++) g.step(1 / 60); }); await pg.waitForTimeout(120);
   await pg.screenshot({ path: path.join(outDir, '12-vfx-nova.png') });
+  for (const lvn of [3, 9]) { await pg.evaluate((n) => { const g = window.__game; g.setLevel(n); g.startPlay(); g.spawnBoss(); g.boss.x = g.P.x + 1; g.boss.z = g.P.z - 7; for (let j = 0; j < 90; j++) { g.P.hp = g.P.maxhp; g.step(1 / 60); } }, lvn); await pg.waitForTimeout(150); await pg.screenshot({ path: path.join(outDir, '15-boss-' + lvn + '.png') }); }
   await pg.evaluate(() => { const g = window.__game; g.setLevel(5); g.startPlay(); for (let i = 0; i < 4; i++) g.spawnEnemy(false, 'webspider'); for (let i = 0; i < 6; i++) g.spawnEnemy(false, 'warrior'); for (let j = 0; j < 90; j++) { g.P.hp = g.P.maxhp; g.step(1 / 60); } g.useSkill(); for (let j = 0; j < 8; j++) g.step(1 / 60); }); await pg.waitForTimeout(150);
   await pg.screenshot({ path: path.join(outDir, '13-skill.png') });
   await pg.evaluate(() => { const g = window.__game; g.save.loot.gem = 9; g.save.loot.key = 2; g.openQuestForTest && g.openQuestForTest(); document.getElementById('bQuest') && document.getElementById('bQuest').click(); }); await pg.waitForTimeout(200);
