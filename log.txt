@@ -1,0 +1,33 @@
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.GLTFLoader: Custom UV sets in "KHR_texture_transform" extension not yet supported.
+warning: THREE.FBXLoader: Vertex has more than 4 skinning weights assigned to vertex. Deleting additional weights.
+loaded OK
+ERRBOX: 
+lv1 kills=0 boss=false
+lv3 kills=0 boss=false
+EN h_Werewolf,false,0,750,0.1,0,0 | h_Predator,false,0,750,0.1,0,0 | h_It,false,0,300,0.1,0,0 | h_PyramidHead,false,0,300,0.1,0,0 | ,false,0,350,0,0,0 | ,false,0,350,0,0,0
+fbx=["spider","garg","h_Jason","h_Ghostface","h_Werewolf","h_Freddy","h_Leatherface","h_Alien","h_Predator","h_Dracula","h_Frankenstein","h_TheMummy","h_It","h_Hellraiser","h_PyramidHead","h_MicahelMeyers","h_Chucky"]
+spclips=["spider","garg","h_Jason","h_Ghostface","h_Werewolf","h_Freddy","h_Leatherface","h_Alien","h_Predator","h_Dracula","h_Frankenstein","h_TheMummy","h_It","h_Hellraiser","h_PyramidHead","h_MicahelMeyers","h_Chucky"]
+ERRBOX-END: 
