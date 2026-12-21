@@ -394,7 +394,14 @@ function spawnEnemy(menuMode, force) {
 function spawnBoss() {
   const b = Math.round(LV.n / 3), n = LV.n, maxhp = Math.round(600 * (1 + 0.4 * (b - 1)) * (1 + 0.1 * (n - 3)));
   boss = { x: 0, z: -LV.half + 6, vx: 0, vz: 0, kx: 0, kz: 0, r: 1.7, hp: maxhp, maxhp, dmg: Math.round(24 * (1 + 0.12 * (n - 1))), fx: 0, fz: 1, dead: false, deadT: 0, hitT: 0, atkCd: 0, slamCd: 4, shootCd: 2.5, slam: 0, slamX: 0, slamZ: 0, g: new T.Group(), ring: null };
-  boss.kind = (n % 6 === 0 && FBXM.garg) ? 'garg' : 'spider';
+  { const ord = ['slime', 'spider', 'dragon', 'garg'], want = ord[(b - 1) % 4]; boss.kind = (want === 'garg' && !FBXM.garg) ? 'spider' : ((want === 'slime' && !M.mon_slime) || (want === 'dragon' && !M.mon_dragon) ? 'spider' : want); }
+  if (boss.kind === 'slime' || boss.kind === 'dragon') {
+    const key = boss.kind === 'slime' ? 'mon_slime' : 'mon_dragon', s = T.SkeletonUtils.clone(M[key].scene); s.scale.setScalar(boss.kind === 'slime' ? 3.4 : 2.2); castAll(s); s.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
+    boss.model = new T.Group(); boss.model.add(s); boss.mixer = new T.AnimationMixer(s); boss.acts = {}; for (const a of M[key].animations) boss.acts[a.name] = boss.mixer.clipAction(a);
+    boss.walkKey = boss.kind === 'slime' ? 'Move_Hop' : 'Hover_Idle'; boss.atkKey = boss.kind === 'slime' ? 'Attack' : 'Fire_Attack'; boss.deathKey = 'Death'; boss.lockT = 0; boss.r = boss.kind === 'slime' ? 1.9 : 2.2; playAnim(boss, boss.walkKey);
+    boss.g.add(boss.model); boss.g.position.set(boss.x, 0, boss.z); scene.add(boss.g);
+    $('bossbar').classList.remove('hidden'); { const nm = boss.kind === 'slime' ? 'ملك الهلام الأخضر!' : 'التنين القرمزي!'; $('bossbar').firstElementChild.textContent = nm; banner(nm, 2400); } sfx('boss'); shake = 0.5; return;
+  }
   if (boss.kind === 'garg') { const s = T.SkeletonUtils.clone(FBXM.garg); castAll(s); s.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); }); boss.model = new T.Group(); boss.model.rotation.order = 'YXZ'; boss.model.add(s); boss.r = 1.9; }
   else if (FBXM.spider) { const s = T.SkeletonUtils.clone(FBXM.spider); s.scale.setScalar(6.2); castAll(s); s.traverse(o => { if (o.isMesh) o.material = o.material.clone(); }); boss.model = new T.Group(); boss.model.add(s); boss.mixer = new T.AnimationMixer(s); boss.acts = {}; for (const k of ['Walking', 'Idle', 'Attack']) if (SPCL[k]) boss.acts[k] = boss.mixer.clipAction(SPCL[k]); if (boss.acts.Walking) boss.acts.Walking.timeScale = 1.3; boss.lockT = 0; playAnim(boss, 'Walking'); boss.r = 2.0; }
   else if (SPIDER) { const s = SPIDER.clone(true); castAll(s); s.scale.setScalar(3.8); boss.model = new T.Group(); boss.model.add(s); }
@@ -576,7 +583,7 @@ function hitBoss(dmg, crit) {
   if (!boss || boss.dead) return; dmg *= 1 - armorOf(LV.n) * 0.7;
   boss.hp -= dmg; boss.hitT = 0.1; ftext(boss.x, 3.2, boss.z, String(Math.round(dmg)), crit ? '#ffe14d' : '#fff', crit); sparkZ(boss.x, boss.z, 1.2, 0xb06bff, 4, 5); if (Math.random() < 0.5) vfx('hit', boss.x + (Math.random() - 0.5) * 2, 1.6, boss.z + (Math.random() - 0.5) * 2, 2.2, 0xcfa0ff, 24); sfx('hit');
   if (boss.hp <= 0) {
-    boss.dead = true; boss.deadT = 0; run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('crystal', 6, boss.x - 1, boss.z); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
+    boss.dead = true; boss.deadT = 0; if (boss.acts && boss.acts[boss.deathKey]) playAnim(boss, boss.deathKey, true); run.kills++; addScore(500); gainXp(200); dropCoins(boss.x, boss.z, 14, 12 + LV.n * 3); gainLoot('crystal', 6, boss.x - 1, boss.z); gainLoot('gem', 2, boss.x, boss.z); gainLoot('trophy', 1, boss.x + 1, boss.z);
     banner('هزمت الزعيم!', 2600); track('boss', 1); slowT = 1.0; slowK = 0.25; gainLoot('key', 1, boss.x, boss.z + 1.5); sfx('boss'); vfx('fire', boss.x, 2.2, boss.z, 11, 0xffffff, 8); vfx('bolt', boss.x, 4, boss.z, 12, 0xb06bff, 10); vfx('hit', boss.x + 1.5, 1.6, boss.z, 5, 0xffd24d, 12); vfx('fire', boss.x - 2, 1.6, boss.z + 1, 6, 0xb06bff, 9); sparkZ(boss.x, boss.z, 1, 0xb06bff, 30, 12); shake = 0.6; $('bossbar').classList.add('hidden');
     if (boss.ring) { scene.remove(boss.ring); boss.ring = null; }
   }
@@ -716,7 +723,7 @@ function updateEnemy(e, dt) {
 }
 function updateBoss(dt) {
   const b = boss; if (!b) return;
-  if (b.dead) { b.deadT += dt; b.g.position.y = -b.deadT * 0.6; b.g.rotation.z = Math.min(3.1, b.deadT * 3); if (b.deadT > 2) { scene.remove(b.g); b.gone = true; } return; }
+  if (b.dead) { b.deadT += dt; if (b.deathKey) { b.g.position.y = -Math.max(0, b.deadT - 1.3) * 1.5; } else { b.g.position.y = -b.deadT * 0.6; b.g.rotation.z = Math.min(3.1, b.deadT * 3); } if (b.deadT > 2) { scene.remove(b.g); b.gone = true; } return; }
   b.hitT = Math.max(0, b.hitT - dt); b.atkCd -= dt; b.slamCd -= dt; b.shootCd -= dt;
   const dx = P.x - b.x, dz = P.z - b.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist;
   b.fx = ux; b.fz = uz;
@@ -727,7 +734,7 @@ function updateBoss(dt) {
     b.slam -= dt; if (b.ring) b.ring.material.opacity = 0.4 + 0.4 * Math.sin(tAll * 30);
     if (b.slam <= 0) { addRing(b.slamX, b.slamZ, 0.5, 4.2, 0.35, 0xff8a3d); vfx('fire', b.slamX, 1.8, b.slamZ, 8, 0xffffff, 14); shake = 0.5; sfx('boss'); if (Math.hypot(P.x - b.slamX, P.z - b.slamZ) < 4.2 + PR) hurtPlayer(Math.round(b.dmg * 1.1), b.slamX, b.slamZ); sparkZ(b.slamX, b.slamZ, 0.5, 0xcccccc, 14, 8); if (b.ring) { scene.remove(b.ring); b.ring = null; } }
   } else if (b.slamCd <= 0 && !P.dead) {
-    if (b.acts && b.acts.Attack) { playAnim(b, 'Attack', true); b.lockT = 0.9; } b.slam = 0.85; b.slamCd = Math.max(2.6, 5 - LV.n * 0.12); b.slamX = P.x; b.slamZ = P.z; b.ring = mkRing(0xff3d3d, 0.7); b.ring.scale.setScalar(4.2); b.ring.position.set(P.x, 0.09, P.z); scene.add(b.ring);
+    if (b.acts && b.acts[b.atkKey || 'Attack']) { playAnim(b, b.atkKey || 'Attack', true); b.lockT = 0.9; if (b.kind === 'dragon') { vfx('fire', b.x + b.fx * 3, 1.4, b.z + b.fz * 3, 7, 0xffffff, 12); } } b.slam = 0.85; b.slamCd = Math.max(2.6, 5 - LV.n * 0.12); b.slamX = P.x; b.slamZ = P.z; b.ring = mkRing(0xff3d3d, 0.7); b.ring.scale.setScalar(4.2); b.ring.position.set(P.x, 0.09, P.z); scene.add(b.ring);
   }
   if (b.shootCd <= 0 && !P.dead) { b.shootCd = Math.max(1.6, 3 - LV.n * 0.08); const n = LV.n >= 6 ? 7 : 5; for (let i = 0; i < n; i++) { const a = Math.atan2(ux, uz) + (i - (n - 1) / 2) * 0.22; addBullet(ebullets, { x: b.x + Math.sin(a) * 1.6, z: b.z + Math.cos(a) * 1.6, y: 1.0, vx: Math.sin(a) * 8.5, vz: Math.cos(a) * 8.5, dmg: Math.round(b.dmg * 0.55), life: 2.6, col: 0x7dff3d, sz: 0.34, friendly: false }); } sfx('boss'); }
   if (!P.dead && b.atkCd <= 0 && dist < b.r + PR + 0.2) { b.atkCd = 0.9; hurtPlayer(b.dmg, b.x, b.z); }
@@ -1036,8 +1043,8 @@ function step(dt) {
   }
   if (boss && !boss.gone) {
     if (!boss.dead) { boss.g.position.set(boss.x, Math.abs(Math.sin(tAll * 8)) * 0.06, boss.z); boss.g.rotation.z = Math.sin(tAll * 6) * 0.03; }
-    if (boss.mixer) { boss.lockT -= dt; if (boss.lockT <= 0 && !boss.dead) playAnim(boss, 'Walking'); boss.mixer.update(boss.dead ? 0 : dt); }
-    boss.model.rotation.y = Math.atan2(boss.fx, boss.fz); boss.model.scale.setScalar(1 + boss.hitT * 1.2); if (boss.kind === 'garg' && !boss.dead) boss.model.position.y = 0.5 + Math.sin(tAll * 2) * 0.3;
+    if (boss.mixer) { boss.lockT -= dt; if (boss.lockT <= 0 && !boss.dead) playAnim(boss, boss.walkKey || 'Walking'); boss.mixer.update(boss.dead && !(boss.acts && boss.acts[boss.deathKey]) ? 0 : dt); }
+    boss.model.rotation.y = Math.atan2(boss.fx, boss.fz); boss.model.scale.setScalar(1 + boss.hitT * 1.2); if (boss.kind === 'dragon' && !boss.dead) boss.model.position.y = 0.4 + Math.sin(tAll * 2) * 0.25; if (boss.kind === 'garg' && !boss.dead) boss.model.position.y = 0.5 + Math.sin(tAll * 2) * 0.3;
   }
   for (const p of parts) if (p.life > 0) { p.life -= dt; p.vy -= 14 * dt; p.m.position.x += p.vx * dt; p.m.position.y = Math.max(0.05, p.m.position.y + p.vy * dt); p.m.position.z += p.vz * dt; if (p.life <= 0) p.m.visible = false; }
   for (let i = ftexts.length - 1; i >= 0; i--) { const f = ftexts[i]; f.t += dt; f.y += 1.4 * dt; if (f.t > 0.9) { f.el.remove(); ftexts.splice(i, 1); continue; } tv.set(f.x, f.y, f.z).project(camera); f.el.style.left = ((tv.x * 0.5 + 0.5) * innerWidth) + 'px'; f.el.style.top = ((-tv.y * 0.5 + 0.5) * innerHeight) + 'px'; f.el.style.opacity = 1 - f.t / 0.9; }
@@ -1123,7 +1130,7 @@ async function loadFBX() {
 /* ------------------------------------------------------------------ التحميل */
 async function loadAll() {
   const keys = ['char', 'a_idle', 'a_run', 'a_shoot', 'a_death', 'sk_Minion', 'sk_Warrior', 'sk_Rogue', 'sk_Mage', 'kk_gen', 'kk_move']
-    .concat(['ual', 'ual1']).concat(WEAPONS.map(w => 'bl_' + w.k)).concat(['block-grass-large', 'block-snow-large', 'coin-gold', 'heart', 'tree-pine', 'tree', 'tree-pine-snow', 'rocks', 'flowers'].map(k => 'p_' + k));
+    .concat(['ual', 'ual1', 'mon_slime', 'mon_dragon']).concat(WEAPONS.map(w => 'bl_' + w.k)).concat(['block-grass-large', 'block-snow-large', 'coin-gold', 'heart', 'tree-pine', 'tree', 'tree-pine-snow', 'rocks', 'flowers'].map(k => 'p_' + k));
   let done = 0;
   for (const k of keys) {
     try { if (!ASSETS[k]) throw new Error('missing ' + k); M[k] = await parseGLB(k); } catch (e) { showErr('load ' + k + ': ' + (e && e.message || e)); }
